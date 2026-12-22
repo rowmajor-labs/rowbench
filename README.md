@@ -4,7 +4,8 @@
 
 - Hardware target: **NVIDIA RTX 5060 Ti 16 GB** (sm_120, CUDA 13.5)
 - Framework: PyTorch CUDA (`torch 2.14.1+cu130` in `.venv`)
-- Site: `site/index.html` (deployed at the lab domain)
+- Source: **https://github.com/JakeWillau/rowbench**
+- Site: **https://rowmajor.dev** (`site/index.html`)
 
 ## Quick start
 
