@@ -6,7 +6,7 @@ date-released: 2026-12-22
 authors:
   - name: "Row Major"
 url: "https://rowmajor.dev"
-repository-code: "https://github.com/JakeWillau/rowbench"
+repository-code: "https://github.com/rowmajor-labs/rowbench"
 license: MIT
 keywords:
   - gpu-kernels

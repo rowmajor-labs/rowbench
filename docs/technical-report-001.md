@@ -3,7 +3,7 @@
 ## Strong-baseline headroom for LLM inference kernels on consumer Blackwell (sm_120)
 
 **Row Major — independent GPU kernel lab**  
-**Date:** 2026-12-22 · **Version:** 0.1 · **Code:** [github.com/JakeWillau/rowbench](https://github.com/JakeWillau/rowbench)
+**Date:** 2026-12-22 · **Version:** 0.1 · **Code:** [github.com/rowmajor-labs/rowbench](https://github.com/rowmajor-labs/rowbench)
 
 ---
 
@@ -87,7 +87,7 @@ A starter Triton implementation of SwiGLU passes all five shape points at **1.02
 ## 6. Reproduce
 
 ```powershell
-git clone https://github.com/JakeWillau/rowbench.git
+git clone https://github.com/rowmajor-labs/rowbench.git
 cd rowbench
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install torch==2.14.1+cu130 --index-url https://download.pytorch.org/whl/cu130
