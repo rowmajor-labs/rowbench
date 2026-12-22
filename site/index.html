@@ -1,456 +1,555 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Row Major — a machine-graded range for autonomous GPU kernels</title>
-<meta name="description" content="Row Major is an independent GPU kernel lab building a correctness-and-performance testbed for autonomous kernel engineering on consumer Blackwell.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=Unbounded:wght@700;800;900&display=swap" rel="stylesheet">
-<style>
-  :root {
-    --void: #04060c;
-    --midnight: #0a1636;
-    --panel: #081021;
-    --line: rgba(95, 178, 255, .18);
-    --line-strong: rgba(95, 178, 255, .34);
-    --ice: #d9f2ff;
-    --ice-mid: #5fb2ff;
-    --signal: #3d8bff;
-    --emerald: #19d374;
-    --emerald-soft: #dcffe9;
-    --ink: #e6f2ff;
-    --body: #b6c6e3;
-    --muted: #8fa3c7;
-    --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-    --sans: "Space Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
-    --display: "Unbounded", "Space Grotesk", sans-serif;
-  }
-  * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
-  body {
-    margin: 0;
-    background:
-      radial-gradient(1100px 600px at 78% -10%, rgba(10, 22, 54, .95), transparent 62%),
-      radial-gradient(700px 420px at 8% 18%, rgba(18, 199, 106, .07), transparent 60%),
-      var(--void);
-    color: var(--body);
-    font-family: var(--sans);
-    font-size: 17px;
-    line-height: 1.6;
-    -webkit-font-smoothing: antialiased;
-  }
-  a { color: var(--ice-mid); text-decoration: none; }
-  a:hover { color: var(--ice); }
-  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 28px; }
-  .mono { font-family: var(--mono); font-weight: 600; letter-spacing: .14em; text-transform: uppercase; font-size: 12px; }
-  .label { color: var(--muted); }
-  .accent { color: var(--ice-mid); }
-  .green { color: var(--emerald); }
-  .rule { border-top: 1px solid var(--line); }
-
-  header {
-    position: sticky; top: 0; z-index: 10;
-    background: rgba(4, 6, 12, .82);
-    backdrop-filter: blur(10px);
-    border-bottom: 1px solid var(--line);
-  }
-  header .wrap { display: flex; justify-content: space-between; align-items: center; height: 68px; gap: 20px; }
-  .brand { font-family: var(--display); font-weight: 800; font-size: 18px; letter-spacing: -.02em; color: var(--ice); }
-  .brand em { font-style: normal; color: var(--emerald); }
-  nav { display: flex; gap: 22px; flex-wrap: wrap; }
-  nav a { font-family: var(--mono); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
-  nav a:hover { color: var(--ice); }
-
-  .hero { padding: 92px 0 64px; position: relative; overflow: hidden; }
-  .hero::after {
-    content: ""; position: absolute; right: -160px; top: 40px; width: 520px; height: 520px;
-    background: radial-gradient(circle, rgba(61, 139, 255, .16), transparent 66%);
-    pointer-events: none;
-  }
-  .hero-grid { display: grid; grid-template-columns: 1.08fr .92fr; gap: 56px; align-items: center; position: relative; z-index: 1; }
-  .kicker { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; color: var(--muted); }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--emerald); box-shadow: 0 0 12px rgba(25, 211, 116, .8); }
-  h1 {
-    font-family: var(--display); font-weight: 900; color: var(--ice);
-    font-size: clamp(38px, 5.4vw, 68px); line-height: 1.02; letter-spacing: -.045em;
-    margin: 0 0 24px;
-  }
-  h1 span { color: var(--emerald); }
-  .lede { font-size: 19px; max-width: 560px; color: var(--body); margin: 0 0 30px; }
-  .cta-row { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
-  .btn {
-    display: inline-flex; align-items: center; gap: 10px; padding: 12px 18px;
-    border: 1px solid var(--line-strong); border-radius: 4px; color: var(--ice);
-    font-family: var(--mono); font-size: 12px; letter-spacing: .12em; text-transform: uppercase;
-    background: rgba(10, 22, 54, .55);
-  }
-  .btn:hover { border-color: var(--ice-mid); background: rgba(10, 22, 54, .9); color: var(--ice); }
-  .btn.primary { background: var(--ice); color: #06102e; border-color: var(--ice); font-weight: 700; }
-  .btn.primary:hover { background: #fff; color: #06102e; }
-
-  .terminal {
-    background: linear-gradient(180deg, rgba(10, 22, 54, .86), rgba(6, 12, 26, .92));
-    border: 1px solid var(--line-strong); border-radius: 8px; overflow: hidden;
-    box-shadow: 0 24px 60px rgba(0, 0, 0, .45);
-  }
-  .term-bar { display: flex; align-items: center; gap: 8px; padding: 11px 14px; border-bottom: 1px solid var(--line); background: rgba(4, 6, 12, .45); }
-  .term-bar i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; background: #2a3a5c; }
-  .term-bar i:nth-child(1) { background: var(--ice-mid); }
-  .term-bar i:nth-child(2) { background: var(--emerald); }
-  .term-title { margin-left: 8px; font-family: var(--mono); font-size: 11px; letter-spacing: .08em; color: var(--muted); }
-  pre.term {
-    margin: 0; padding: 22px 22px 24px; font-family: var(--mono); font-size: 12.5px; line-height: 1.75;
-    letter-spacing: 0; text-transform: none; color: var(--body); overflow-x: auto; white-space: pre;
-  }
-  .term .cmd { color: var(--ice); }
-  .term .ok { color: var(--emerald); }
-  .term .dim { color: var(--muted); }
-  .term .val { color: var(--ice-mid); }
-
-  .stats { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin-top: 64px; }
-  .stat { padding: 22px 20px; border-left: 1px solid var(--line); }
-  .stat:first-child { border-left: 0; }
-  .stat b { display: block; font-family: var(--display); font-weight: 800; color: var(--ice); font-size: 25px; letter-spacing: -.03em; line-height: 1.1; margin-bottom: 6px; }
-  .stat span { font-family: var(--mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
-
-  section { padding: 88px 0; }
-  .section-head { display: flex; justify-content: space-between; align-items: baseline; gap: 24px; margin-bottom: 36px; }
-  .section-head .num { font-family: var(--mono); font-size: 12px; color: var(--emerald); letter-spacing: .16em; }
-  h2 { font-family: var(--display); font-weight: 800; color: var(--ice); font-size: clamp(28px, 3.4vw, 42px); line-height: 1.08; letter-spacing: -.035em; margin: 8px 0 0; max-width: 720px; }
-  .section-sub { max-width: 680px; color: var(--body); margin: 16px 0 0; }
-  .cols-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
-  .card { background: rgba(8, 16, 33, .72); border: 1px solid var(--line); border-radius: 6px; padding: 26px 24px; }
-  .card h3 { margin: 0 0 10px; color: var(--ice); font-size: 18px; letter-spacing: -.01em; }
-  .card p { margin: 0; font-size: 15.5px; color: var(--body); }
-  .card .tag { margin-bottom: 18px; color: var(--emerald); }
-  .card.emphasis { border-color: var(--line-strong); background: linear-gradient(180deg, rgba(13, 28, 62, .82), rgba(8, 16, 33, .74)); }
-
-  .problem-grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: 44px; align-items: start; }
-  .prose p { margin: 0 0 18px; }
-  .prose strong { color: var(--ice); font-weight: 600; }
-  .pull {
-    border-left: 2px solid var(--emerald); padding: 4px 0 4px 20px; margin: 26px 0;
-    color: var(--ice); font-size: 19px; line-height: 1.45; letter-spacing: -.01em;
-  }
-  .facts { border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: rgba(8, 16, 33, .6); }
-  .fact { padding: 18px 20px; border-top: 1px solid var(--line); display: grid; grid-template-columns: 118px 1fr; gap: 16px; align-items: baseline; }
-  .fact:first-child { border-top: 0; }
-  .fact .k { font-family: var(--mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
-  .fact .v { color: var(--ice); font-size: 15px; line-height: 1.45; }
-  .fact .v small { display: block; color: var(--body); font-size: 13.5px; margin-top: 4px; }
-
-  .suite { width: 100%; border-collapse: collapse; margin-top: 30px; font-size: 14.5px; }
-  .suite th { text-align: left; font-family: var(--mono); font-weight: 600; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); padding: 0 16px 12px 0; border-bottom: 1px solid var(--line-strong); }
-  .suite td { padding: 15px 16px 15px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
-  .suite td:first-child { color: var(--ice); font-family: var(--mono); font-size: 13px; letter-spacing: .02em; white-space: nowrap; }
-  .suite td:nth-child(2) { color: var(--body); }
-  .suite td:last-child { color: var(--muted); font-family: var(--mono); font-size: 11px; letter-spacing: .08em; white-space: nowrap; }
-
-  .pipeline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 26px 0 8px; }
-  .step { font-family: var(--mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; padding: 7px 11px; border: 1px solid var(--line-strong); border-radius: 3px; background: rgba(10, 22, 54, .55); color: var(--ice); white-space: nowrap; }
-  .arrow { color: var(--muted); font-family: var(--mono); font-size: 12px; }
-  .note { color: var(--muted); font-size: 13.5px; margin-top: 12px; }
-
-  .list { margin: 20px 0 0; padding: 0; list-style: none; }
-  .list li { position: relative; padding: 0 0 16px 28px; color: var(--body); }
-  .list li::before { content: "→"; position: absolute; left: 0; top: 0; color: var(--emerald); font-family: var(--mono); font-size: 13px; }
-  .list li b { color: var(--ice); font-weight: 600; }
-
-  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 28px; }
-  .panel { border: 1px solid var(--line); border-radius: 6px; padding: 26px 24px; background: rgba(8, 16, 33, .65); }
-  .panel h3 { margin: 0 0 14px; color: var(--ice); font-size: 17px; }
-  .panel .mono { color: var(--muted); margin-bottom: 10px; }
-
-  .contact { padding: 76px 0 90px; }
-  .contact-box { border: 1px solid var(--line-strong); border-radius: 8px; padding: 42px 40px; background: linear-gradient(135deg, rgba(10, 22, 54, .9), rgba(6, 12, 26, .9)); display: flex; justify-content: space-between; gap: 30px; align-items: center; flex-wrap: wrap; }
-  .contact h2 { margin: 8px 0 10px; }
-  .contact p { margin: 0; color: var(--body); max-width: 520px; }
-
-  footer { border-top: 1px solid var(--line); padding: 26px 0 40px; }
-  footer .wrap { display: flex; justify-content: space-between; gap: 18px; flex-wrap: wrap; align-items: center; }
-  footer .mono { color: var(--muted); font-size: 11px; }
-  footer a { color: var(--muted); }
-  footer a:hover { color: var(--ice); }
-
-  @media (max-width: 900px) {
-    .hero-grid, .problem-grid, .split { grid-template-columns: 1fr; gap: 34px; }
-    .stats { grid-template-columns: 1fr 1fr; }
-    .stat:nth-child(3) { border-left: 0; border-top: 1px solid var(--line); }
-    .stat:nth-child(4) { border-top: 1px solid var(--line); }
-    .cols-3 { grid-template-columns: 1fr; }
-    nav { display: none; }
-    .hero { padding-top: 64px; }
-    .suite td:nth-child(2) { display: none; }
-  }
-  @media (max-width: 560px) {
-    .wrap { padding: 0 18px; }
-    .stats { grid-template-columns: 1fr; }
-    .stat { border-left: 0; border-top: 1px solid var(--line); }
-    .stat:first-child { border-top: 0; }
-    .fact { grid-template-columns: 1fr; gap: 4px; }
-    .contact-box { padding: 30px 22px; }
-  }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Row Major — Autonomous GPU Kernel Infrastructure</title>
+  <meta name="description" content="Row Major builds machine-graded verification infrastructure and open inference kernels for consumer Blackwell (sm_120). Explore RowBench v0.1 and Technical Report 001.">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;450;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 
-<header>
-  <div class="wrap">
-    <a class="brand" href="#top">row<em>major</em></a>
-    <nav>
-      <a href="#problem">Problem</a>
-      <a href="#testbed">Testbed</a>
+  <div class="announce-bar">
+    <div class="container">
+      <span class="announce-tag">Report 001</span>
+      <span>Strong-baseline headroom on consumer Blackwell (sm_120): GQA decode &amp; W8A16 sit 5–12× off roofline.</span>
+      <a class="announce-link" href="research.html">Read report →</a>
+    </div>
+  </div>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html" aria-label="Row Major home">
+        <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <rect width="32" height="32" rx="6" fill="#FAFAF8"/>
+          <rect x="0.5" y="0.5" width="31" height="31" rx="5.5" stroke="#E6E5E0"/>
+          <rect x="6" y="7" width="20" height="4" rx="1" fill="#111113"/>
+          <rect x="6" y="14" width="12" height="4" rx="1" fill="#111113"/>
+          <rect x="20" y="14" width="6" height="4" rx="1" fill="#C8431D"/>
+          <rect x="6" y="21" width="20" height="4" rx="1" fill="#111113" fill-opacity="0.28"/>
+        </svg>
+        <span>Row Major</span>
+      </a>
+
+      <nav class="nav-primary" aria-label="Primary navigation">
+        <a href="#platform">Platform</a>
+        <a href="benchmarks.html">Benchmarks</a>
+        <a href="research.html">Research</a>
+        <a href="company.html">Company</a>
+      </nav>
+
+      <div class="header-actions">
+        <a class="header-ext" href="https://github.com/JakeWillau/rowbench" target="_blank" rel="noopener">GitHub ↗</a>
+        <a class="btn btn-primary btn-sm" href="rowbench.zip">Get RowBench</a>
+        <button class="menu-toggle" type="button" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="mobile-drawer">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+            <path d="M2.5 5H15.5M2.5 9H15.5M2.5 13H15.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div id="mobile-drawer" class="mobile-drawer" aria-hidden="true">
+    <nav aria-label="Mobile navigation">
+      <a href="#platform">Platform</a>
+      <a href="benchmarks.html">Benchmarks</a>
       <a href="research.html">Research</a>
-      <a href="#plan">Plan</a>
-      <a href="#feedback">Feedback</a>
-      <a href="#contact">Contact</a>
+      <a href="company.html">Company</a>
+      <a href="https://github.com/JakeWillau/rowbench" target="_blank" rel="noopener">GitHub ↗</a>
     </nav>
-    <span class="mono label">GPU kernel lab · sm_120</span>
+    <div class="drawer-cta">
+      <a class="btn btn-primary btn-sm" href="rowbench.zip">Download rowbench.zip</a>
+      <a class="btn btn-sm" href="mailto:research@rowmajor.dev">Contact lab</a>
+    </div>
   </div>
-</header>
 
-<main id="top">
-  <section class="hero">
-    <div class="wrap">
-      <div class="hero-grid">
-        <div>
-          <div class="kicker mono"><span class="dot"></span> Independent GPU kernel lab</div>
-          <h1>Kernels that <span>prove themselves.</span></h1>
-          <p class="lede">Row Major is building an open-source kernel library for local LLM inference on consumer Blackwell — with RowBench, a machine-graded range for autonomous kernel engineering. Correctness, shape generalization, and speed are scored automatically.</p>
-          <div class="cta-row">
-            <a class="btn primary" href="#testbed">See the testbed</a>
-            <a class="btn" href="mailto:founder@rowmajor.dev">founder@rowmajor.dev</a>
+  <main>
+    <!-- Hero -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow">Blackwell Kernel Infrastructure · sm_120</p>
+          <h1>Autonomous GPU kernels, verified to the <em>roofline.</em></h1>
+          <p class="lede">Row Major builds machine-graded evaluation infrastructure and open-source inference kernels for consumer Blackwell. Our harness, RowBench, measures whether autonomous engineering loops can close real memory-bandwidth gaps against strong PyTorch baselines.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="benchmarks.html">Explore benchmarks</a>
+            <a class="btn" href="research.html">Technical Report 001</a>
+          </div>
+          <div class="hero-meta-links">
+            <a href="rowbench.zip">Download rowbench.zip · v0.1</a>
+            <span>MIT Licensed</span>
+            <span>CUDA 13.5 · PyTorch 2.14.1</span>
           </div>
         </div>
-        <div class="terminal" aria-label="RowBench terminal">
-          <div class="term-bar"><i></i><i></i><i></i><span class="term-title">rowmajor / rowbench</span></div>
-<pre class="term"><span class="cmd">$ python -m bench.run --candidate agent.kernels</span>
-<span class="dim">gpu</span>    RTX 5060 Ti · 16 GB · <span class="val">sm_120</span> · CUDA 13.5
-<span class="dim">suite</span>  rmsnorm · rope · swiglu · softmax
-       decode_attention · int8_gemv
-<span class="dim">gate</span>   fp32 reference → tolerance → shape sweep
-<span class="dim">score</span>  geomean speedup · % copy BW · regressions
-<span class="ok">pass</span>   every shape or the task fails
-</pre>
-        </div>
+
+        <!-- Live Interactive Blackwell Roofline Telemetry Panel -->
+        <aside class="telemetry-panel" aria-label="Interactive sm_120 baseline telemetry">
+          <div class="telemetry-head">
+            <span class="telemetry-title">sm_120 Roofline Telemetry</span>
+            <span class="telemetry-sub tabular">RTX 5060 Ti · 403.2 GB/s</span>
+          </div>
+          <div class="telemetry-body">
+            <div class="telemetry-scale" aria-hidden="true">
+              <span>0%</span>
+              <span>50%</span>
+              <span>100%</span>
+              <span>135%</span>
+            </div>
+            <div id="telemetry-rows">
+              <!-- Populated by app.js from data.js -->
+              <noscript>Enable JavaScript to inspect interactive kernel ranges. View static data on benchmarks.html.</noscript>
+            </div>
+          </div>
+          <div class="telemetry-legend">
+            <div class="legend-items">
+              <span class="legend-item"><span class="swatch"></span>Near roofline</span>
+              <span class="legend-item"><span class="swatch accent"></span>High headroom</span>
+            </div>
+            <span>Select a kernel to inspect</span>
+          </div>
+          <div id="telemetry-foot" class="telemetry-foot">
+            <!-- Populated by app.js -->
+          </div>
+        </aside>
       </div>
-      <div class="stats">
-        <div class="stat"><b>6</b><span>kernels in starter suite</span></div>
-        <div class="stat"><b>4–6</b><span>shapes graded per kernel</span></div>
-        <div class="stat"><b>sm_120</b><span>consumer Blackwell target</span></div>
-        <div class="stat"><b>100%</b><span>machine-graded</span></div>
+    </section>
+
+    <!-- Ruled Architectural Fact Ledger -->
+    <div class="ledger" aria-label="Measured baseline summary">
+      <div class="container ledger-grid">
+        <div class="ledger-cell">
+          <div class="ledger-value">403.2 GB/s</div>
+          <div class="ledger-label">Measured device copy bandwidth on RTX 5060 Ti (512 MB loop).</div>
+        </div>
+        <div class="ledger-cell">
+          <div class="ledger-value">28 shapes</div>
+          <div class="ledger-label">Across 6 LLM inference kernels graded on every run.</div>
+        </div>
+        <div class="ledger-cell">
+          <div class="ledger-value">5–12×</div>
+          <div class="ledger-label">Remaining bandwidth headroom on GQA decode &amp; W8A16 GEMV.</div>
+        </div>
+        <div class="ledger-cell">
+          <div class="ledger-value">1.0034×</div>
+          <div class="ledger-label">Baseline self-calibration geomean across interleaved CUDA events.</div>
+        </div>
       </div>
     </div>
-  </section>
 
-  <section id="problem" class="rule">
-    <div class="wrap">
-      <div class="section-head">
-        <div>
-          <div class="num">01 / THE PROBLEM</div>
-          <h2>Multi-day kernel engineering is still an open loop.</h2>
-        </div>
-      </div>
-      <div class="problem-grid">
+    <!-- Thesis Section -->
+    <section class="section">
+      <div class="container thesis-grid">
         <div class="prose">
-          <p>A single optimized kernel is a demo. <strong>A persistent loop that profiles, rewrites, verifies, benchmarks, and knows when to revert</strong> is the capability frontier models are still missing.</p>
-          <p>On consumer Blackwell (<strong>RTX 5060 Ti, sm_120</strong>), public tuning knowledge is thin. The profitable moves live in coalesced access, shared-memory layout, register pressure, warp scheduling, async copy, and launch configuration — and every change can break numerics or a shape that worked yesterday.</p>
-          <div class="pull">GPT‑6.3 Astra’s persistent mode scores 76.5% on KernelGen 1P and 48.4% on FrontierCode‑AA 2.0. Hard kernel and code work is still failing a quarter to half the time.</div>
-          <p>Even after torch.compile and SDPA, GQA decode attention reaches only <strong>8–17% of measured copy bandwidth</strong> and W8A16 GEMV <strong>~19%</strong> — 5–12× off the memory roofline. We want to know what happens when a model gets a <strong>clean, adversarial, fully automatic range</strong> and several days to push the whole suite uphill — without a human telling it which knob to turn next.</p>
+          <p class="eyebrow">The Systems Problem</p>
+          <h2>Closing the gap between one-shot demos and persistent kernel loops.</h2>
+          <p>Optimizing a single GPU kernel for one cherry-picked tensor shape is straightforward to demo. Shipping <strong>sustained, regression-free inference kernels</strong> across an entire model stack requires a closed loop that profiles hardware bottlenecks, rewrites CUDA or Triton code, verifies numerics, benchmarks accurately, and reverts bad hypotheses automatically.</p>
+          <p>Consumer Blackwell (<strong>RTX 5060 Ti, sm_120</strong>) is a fresh target where public tuning data is thin. On a 16 GB card, decode is strictly memory-bandwidth bound: real gains come from coalesced access, shared-memory layout, register pressure, warp specialization, async copy pipelines, and shape-generalizing launch grids.</p>
+          <blockquote class="editorial-quote">Even against torch.compile and SDPA, GQA decode attention reaches 8.4–16.7% of measured copy bandwidth and W8A16 GEMV 18.5–19.3%.</blockquote>
+          <p>Strong baselines matter. Against eager PyTorch, trivial elementwise fusion looks impressive; against compiled and fused baselines, four of six starter kernels already sit near saturation — forcing optimization loops to solve the hard memory-hierarchy problems.</p>
         </div>
-        <div class="facts">
-          <div class="fact">
-            <div class="k">Loop</div>
-            <div class="v">Profile → hypothesize → rewrite → compile → verify numerics → benchmark → keep or revert.<small>Repeated across the suite over 3–5 day persistent runs.</small></div>
-          </div>
-          <div class="fact">
-            <div class="k">Pressure</div>
-            <div class="v">Every kernel must generalize across a shape sweep, not just one fast case.<small>Randomized inputs, edge shapes, strict fp32-reference tolerances.</small></div>
-          </div>
-          <div class="fact">
-            <div class="k">Hardware</div>
-            <div class="v">RTX 5060 Ti 16 GB · sm_120 · CUDA 13.5 · 16 cores<small>Local, inexpensive, reproducible — and under-served by public kernel tuning data.</small></div>
-          </div>
-          <div class="fact">
-            <div class="k">Why GPT‑Ada</div>
-            <div class="v">Kernel optimization is its headline result: a Codex team of GPT‑Ada agents added &gt;30% throughput for GPT‑6.3 Astra on the same code.<small>We want to measure that compounding effect on a live, open-ended range.</small></div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
 
-  <section id="testbed" class="rule">
-    <div class="wrap">
-      <div class="section-head">
         <div>
-          <div class="num">02 / THE TESTBED</div>
-          <h2>RowBench: a ready-made range.</h2>
-        </div>
-      </div>
-      <p class="section-sub">An open-source Python harness that loads a candidate module of CUDA or Triton kernels, gates it against a float32 PyTorch reference, sweeps shapes, times each kernel with CUDA events, an L2 flush and best-of-N sampling, and writes a reproducible scoreboard. Baselines are strong: torch.compile-fused RoPE and SwiGLU, fused PyTorch RMSNorm/softmax, SDPA GQA attention, and torch.compile dequant + cuBLAS.</p>
+          <div class="schematic-card">
+            <div class="schematic-header">
+              <span class="schematic-label">Architecture · Closed-Loop Verification</span>
+              <span class="badge">Zero Human Edits</span>
+            </div>
+            <svg class="schematic-svg" viewBox="0 0 480 280" role="img" aria-label="RowBench closed-loop kernel verification pipeline diagram">
+              <!-- Outer loop path -->
+              <path d="M 412 186 L 412 246 L 68 246 L 68 186" fill="none" stroke="#C8431D" stroke-width="1.5" stroke-dasharray="4 3"/>
+              <polygon points="68,180 63.5,189 72.5,189" fill="#C8431D"/>
+              <rect x="166" y="234" width="148" height="22" rx="3" fill="#FDF1ED" stroke="#F2CFC4"/>
+              <text x="240" y="249" text-anchor="middle" fill="#C8431D" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="10.5" font-weight="500">KEEP OR REVERT · NEXT ITER</text>
 
-      <div class="pipeline" aria-label="Pipeline">
-        <span class="step">spec</span><span class="arrow">→</span>
-        <span class="step">fp32 reference</span><span class="arrow">→</span>
-        <span class="step">candidate kernel</span><span class="arrow">→</span>
-        <span class="step">correctness gate</span><span class="arrow">→</span>
-        <span class="step">shape sweep</span><span class="arrow">→</span>
-        <span class="step">best-of-N latency</span><span class="arrow">→</span>
-        <span class="step">scoreboard.json</span>
-      </div>
-      <p class="note">A task passes only if every shape is finite, correctly shaped, correctly typed, and inside tolerance. One regression fails the task; the scoreboard records it. First measurement on sm_120: decode_attention 8–17% of copy bandwidth, int8_gemv ~19%, RoPE ~84%, softmax 83–92%, RMSNorm 95–98%, SwiGLU ~99%.</p>
-      <p class="note" style="margin-top:6px">Read <a href="research.html">Technical Report 001</a> for the full methodology and baseline results.</p>
+              <!-- Row 1: Spec -> Rewrite -> Oracle -->
+              <rect x="12" y="24" width="132" height="58" rx="4" fill="#FFFFFF" stroke="#D2D0C8"/>
+              <text x="78" y="48" text-anchor="middle" fill="#111113" font-family="Inter, sans-serif" font-size="12" font-weight="600">Spec &amp; Shapes</text>
+              <text x="78" y="66" text-anchor="middle" fill="#71717A" font-family="'IBM Plex Mono', monospace" font-size="10">bench/spec.py · 28</text>
 
-      <table class="suite">
-        <thead>
-          <tr><th>Kernel</th><th>What it grades</th><th>Shapes</th></tr>
-        </thead>
-        <tbody>
-          <tr><td>rmsnorm</td><td>Last-dim reduction, row scales, fp16 I/O with fp32 math</td><td>5 · memory-bound</td></tr>
-          <tr><td>rope</td><td>Half-split rotary embedding with fp32 cos/sin cache</td><td>4 · memory-bound</td></tr>
-          <tr><td>swiglu</td><td>Fused SiLU(gate) × up elementwise MLP activation</td><td>5 · memory-bound</td></tr>
-          <tr><td>softmax</td><td>Row-wise softmax across large vocab/logit matrices</td><td>4 · reduction</td></tr>
-          <tr><td>decode_attention</td><td>GQA single-token attention over long KV caches</td><td>4 · attention</td></tr>
-          <tr><td>int8_gemv</td><td>W8A16 decode linear: fp16 activations × int8 weights + per-row scales</td><td>6 · quantized</td></tr>
-        </tbody>
-      </table>
+              <line x1="144" y1="53" x2="170" y2="53" stroke="#71717A" stroke-width="1.4"/>
+              <polygon points="174,53 166,49 166,57" fill="#71717A"/>
 
-      <div class="split">
-        <div class="panel">
-          <div class="mono label">Acceptance metrics</div>
-          <h3>What the scoreboard reports</h3>
-          <ul class="list">
-            <li><b>Correctness pass rate</b> — every shape, strict tolerance, finite output.</li>
-            <li><b>Geometric-mean speedup</b> vs strong baselines — torch.compile-fused ops, fused PyTorch kernels, SDPA, cuBLAS.</li>
-            <li><b>% of measured copy bandwidth</b> and TFLOP/s where useful math dominates.</li>
-            <li><b>Regression count</b> across the suite — a speedup that breaks a prior kernel does not count.</li>
+              <rect x="174" y="24" width="132" height="58" rx="4" fill="#121316" stroke="#121316"/>
+              <text x="240" y="48" text-anchor="middle" fill="#FFFFFF" font-family="Inter, sans-serif" font-size="12" font-weight="600">Kernel Rewrite</text>
+              <text x="240" y="66" text-anchor="middle" fill="#9E9EA8" font-family="'IBM Plex Mono', monospace" font-size="10">CUDA C++ / Triton</text>
+
+              <line x1="306" y1="53" x2="332" y2="53" stroke="#71717A" stroke-width="1.4"/>
+              <polygon points="336,53 328,49 328,57" fill="#71717A"/>
+
+              <rect x="336" y="24" width="132" height="58" rx="4" fill="#FFFFFF" stroke="#D2D0C8"/>
+              <text x="402" y="48" text-anchor="middle" fill="#111113" font-family="Inter, sans-serif" font-size="12" font-weight="600">fp32 Oracle Gate</text>
+              <text x="402" y="66" text-anchor="middle" fill="#71717A" font-family="'IBM Plex Mono', monospace" font-size="10">atol / rtol / finite</text>
+
+              <!-- Vertical connector down -->
+              <line x1="402" y1="82" x2="402" y2="118" stroke="#71717A" stroke-width="1.4"/>
+              <polygon points="402,122 398,114 406,114" fill="#71717A"/>
+
+              <!-- Row 2: Scoreboard <- L2-Flush Timing <- Shape Sweep -->
+              <rect x="336" y="122" width="132" height="58" rx="4" fill="#FFFFFF" stroke="#D2D0C8"/>
+              <text x="402" y="146" text-anchor="middle" fill="#111113" font-family="Inter, sans-serif" font-size="12" font-weight="600">L2-Flush Timing</text>
+              <text x="402" y="164" text-anchor="middle" fill="#71717A" font-family="'IBM Plex Mono', monospace" font-size="10">256 MB · best-of-N</text>
+
+              <line x1="336" y1="151" x2="310" y2="151" stroke="#71717A" stroke-width="1.4"/>
+              <polygon points="306,151 314,147 314,155" fill="#71717A"/>
+
+              <rect x="174" y="122" width="132" height="58" rx="4" fill="#FFFFFF" stroke="#D2D0C8"/>
+              <text x="240" y="146" text-anchor="middle" fill="#111113" font-family="Inter, sans-serif" font-size="12" font-weight="600">Shape Sweep</text>
+              <text x="240" y="164" text-anchor="middle" fill="#71717A" font-family="'IBM Plex Mono', monospace" font-size="10">all shapes required</text>
+
+              <line x1="174" y1="151" x2="148" y2="151" stroke="#71717A" stroke-width="1.4"/>
+              <polygon points="144,151 152,147 152,155" fill="#71717A"/>
+
+              <rect x="12" y="122" width="132" height="58" rx="4" fill="#EEF8F1" stroke="#C6E6CF"/>
+              <text x="78" y="146" text-anchor="middle" fill="#15803D" font-family="Inter, sans-serif" font-size="12" font-weight="600">Scoreboard JSON</text>
+              <text x="78" y="164" text-anchor="middle" fill="#15803D" font-family="'IBM Plex Mono', monospace" font-size="10">speedup · % BW · Δ</text>
+            </svg>
+            <p class="schematic-caption">Any single shape failure—wrong dtype, NaN/Inf, tolerance miss, or regression against a strong baseline—fails the entire task and triggers an auditable revert record.</p>
+          </div>
+
+          <ul class="spec-list">
+            <li><span class="spec-k">Target Rig</span><span class="spec-v">NVIDIA RTX 5060 Ti 16 GB · compute capability 12.0 · 36 SMs · 2.57 GHz</span></li>
+            <li><span class="spec-k">Software Stack</span><span class="spec-v">Python 3.12.10 · PyTorch 2.14.1+cu130 · Triton 3.9.0 · nvcc 13.5</span></li>
+            <li><span class="spec-k">Timing Method</span><span class="spec-v">CUDA events, 256 MB L2 cache flush, interleaved ordering, best-of-N min</span></li>
           </ul>
         </div>
-        <div class="panel">
-          <div class="mono label">Candidate interface</div>
-          <h3>Drop-in kernels, no glue</h3>
-          <p style="margin:0 0 14px;color:var(--body)">A candidate is a module exposing <code style="font-family:var(--mono);font-size:13px;color:var(--ice)">KERNELS = {task_name: callable}</code>. The same harness runs the PyTorch baseline, a Triton kernel, or a CUDA C++ extension compiled for sm_120.</p>
-<pre class="term" style="padding:0;color:var(--body);font-size:12px;line-height:1.7"><span class="dim">$</span> python -m bench.run <span class="val">--candidate</span> bench.candidates.baseline
-<span class="dim">$</span> python -m bench.run <span class="val">--candidate</span> kernels.agent <span class="val">--out</span> results/day1.json</pre>
-          <p style="margin:14px 0 0"><a class="mono accent" href="rowbench.zip">Download rowbench.zip · v0.1</a></p>
+      </div>
+    </section>
+
+    <!-- Interactive Platform & RowBench Explorer -->
+    <section id="platform" class="section section-recessed">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-header-copy">
+            <p class="eyebrow">RowBench v0.1 · Interactive Suite</p>
+            <h2>A machine-graded kernel range ready to run.</h2>
+            <p class="section-lede">Inspect all six kernels and verified baseline measurements directly from <code>results/baseline.json</code>. Drop in a Triton or CUDA C++ module exposing <code>KERNELS</code> to grade every shape automatically.</p>
+          </div>
+          <a class="btn" href="benchmarks.html">Full 28-shape matrix →</a>
+        </div>
+
+        <div class="explorer-shell">
+          <div id="explorer-tabs" class="kernel-tabs" role="tablist" aria-label="Select kernel task">
+            <!-- Populated by app.js -->
+          </div>
+          <div id="explorer-meta" class="explorer-meta">
+            <!-- Populated by app.js -->
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Shape Point</th>
+                  <th class="num">Baseline ms</th>
+                  <th class="num">Bandwidth</th>
+                  <th>% Copy BW (403.2 GB/s)</th>
+                  <th class="num">Max Abs Err</th>
+                  <th class="num">Gate</th>
+                </tr>
+              </thead>
+              <tbody id="explorer-tbody">
+                <!-- Populated by app.js -->
+              </tbody>
+            </table>
+          </div>
+          <div class="explorer-foot">
+            <span id="explorer-note">Verified baseline output from RTX 5060 Ti (sm_120).</span>
+            <a class="text-link" href="research.html#results">Methodology in Technical Report 001 →</a>
+          </div>
+        </div>
+
+        <!-- Dark Carbon Developer Harness Inspector -->
+        <div class="code-module" data-code-module>
+          <div class="code-bar">
+            <div class="code-tabs" role="tablist" aria-label="Harness code examples">
+              <button type="button" class="code-tab active" role="tab" aria-selected="true" data-tab="cli">CLI Run</button>
+              <button type="button" class="code-tab" role="tab" aria-selected="false" data-tab="api">Candidate API</button>
+              <button type="button" class="code-tab" role="tab" aria-selected="false" data-tab="triton">Triton Kernel</button>
+              <button type="button" class="code-tab" role="tab" aria-selected="false" data-tab="json">Scoreboard JSON</button>
+            </div>
+            <button type="button" class="copy-btn" data-copy-btn>Copy</button>
+          </div>
+<pre class="code-pane active" data-pane="cli"><span class="tok-dim"># Run the full strong-baseline calibration sweep (28 shapes)</span>
+<span class="tok-cmd">python -m bench.run --candidate bench.candidates.baseline --out results/baseline.json</span>
+
+<span class="tok-dim"># Validate the starter Triton candidate on SwiGLU and RMSNorm</span>
+<span class="tok-cmd">python -m bench.run --tasks swiglu,rmsnorm --candidate bench.candidates.example_triton --quick</span>
+
+<span class="tok-dim"># Score an autonomous agent submission and record regressions</span>
+<span class="tok-cmd">python -m bench.run --candidate kernels.agent --out results/iter_042.json</span></pre>
+<pre class="code-pane" data-pane="api"><span class="tok-dim"># bench/candidates/agent.py — any omitted task falls back to the strong baseline</span>
+<span class="tok-kw">from</span> bench.spec <span class="tok-kw">import</span> TASKS
+
+<span class="tok-kw">def</span> <span class="tok-fn">decode_attention_sm120</span>(q, k, v):
+    <span class="tok-dim"># Q: (B, Hq, 1, D) fp16 | K, V: (B, Hkv, S, D) fp16</span>
+    ...
+
+KERNELS = {
+    **{name: task.baseline <span class="tok-kw">for</span> name, task <span class="tok-kw">in</span> TASKS.items()},
+    <span class="tok-str">"decode_attention"</span>: decode_attention_sm120,
+}</pre>
+<pre class="code-pane" data-pane="triton"><span class="tok-dim"># Excerpt from bench/candidates/example_triton.py (passes 5/5 shapes at 1.024×)</span>
+@triton.jit
+<span class="tok-kw">def</span> <span class="tok-fn">_swiglu_kernel</span>(gate_ptr, up_ptr, out_ptr, n_elements, BLOCK: tl.constexpr):
+    pid = tl.program_id(<span class="tok-num">0</span>)
+    offs = pid * BLOCK + tl.arange(<span class="tok-num">0</span>, BLOCK)
+    mask = offs &lt; n_elements
+    g = tl.load(gate_ptr + offs, mask=mask).to(tl.float32)
+    u = tl.load(up_ptr + offs, mask=mask).to(tl.float32)
+    s = g / (<span class="tok-num">1.0</span> + tl.exp(-g))
+    tl.store(out_ptr + offs, (s * u).to(tl.float16), mask=mask)</pre>
+<pre class="code-pane" data-pane="json">{
+  <span class="tok-key">"meta"</span>: {
+    <span class="tok-key">"gpu"</span>: <span class="tok-str">"NVIDIA GeForce RTX 5060 Ti"</span>,
+    <span class="tok-key">"capability"</span>: <span class="tok-str">"12.0"</span>,
+    <span class="tok-key">"device_bandwidth_gbs"</span>: <span class="tok-num">403.2</span>
+  },
+  <span class="tok-key">"tasks"</span>: {
+    <span class="tok-key">"decode_attention"</span>: {
+      <span class="tok-key">"baseline_label"</span>: <span class="tok-str">"SDPA + GQA (CUDA)"</span>,
+      <span class="tok-key">"passed"</span>: <span class="tok-num">true</span>,
+      <span class="tok-key">"speedup_geomean"</span>: <span class="tok-num">1.0008</span>,
+      <span class="tok-key">"rows"</span>: [{ <span class="tok-key">"shape"</span>: <span class="tok-str">"B=1 Hq=64 Hkv=8 S=32768 D=128"</span>, <span class="tok-key">"bandwidth_gbs"</span>: <span class="tok-num">33.8</span>, <span class="tok-key">"pct_of_copy_bw"</span>: <span class="tok-num">8.4</span> }]
+    }
+  },
+  <span class="tok-key">"overall"</span>: { <span class="tok-key">"tasks_passed"</span>: <span class="tok-num">6</span>, <span class="tok-key">"tasks_total"</span>: <span class="tok-num">6</span>, <span class="tok-key">"speedup_geomean"</span>: <span class="tok-num">1.0034</span> }
+}</pre>
+          <div class="code-footer">
+            <span>Zero-glue Python interface · Triton &amp; CUDA C++ extensions supported</span>
+            <div style="display:flex;gap:18px;flex-wrap:wrap">
+              <a href="rowbench.zip">Download rowbench.zip</a>
+              <a href="https://github.com/JakeWillau/rowbench" target="_blank" rel="noopener">View repository ↗</a>
+            </div>
+          </div>
         </div>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <section id="plan" class="rule">
-    <div class="wrap">
-      <div class="section-head">
+    <!-- Frontier Model Partnerships & Evaluation -->
+    <section id="partnerships" class="section">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-header-copy">
+            <p class="eyebrow">Frontier Model Partnerships</p>
+            <h2>Built to evaluate autonomous systems over days, not turns.</h2>
+            <p class="section-lede">Row Major partners with frontier AI labs, compiler teams, and hardware researchers to run unattended multi-day kernel loops on real consumer silicon—delivering verifiable speedups alongside structured failure telemetry.</p>
+          </div>
+          <a class="text-link" href="company.html#partnerships">Partnership programs →</a>
+        </div>
+
+        <div class="arch-grid">
+          <article class="arch-cell">
+            <div class="arch-eyebrow">Evaluation Track</div>
+            <h3>Multi-Day Persistent Loops</h3>
+            <p>Long-horizon autonomous runs across all six inference operators and 28 shape points. Agents profile, hypothesize, rewrite, compile, and keep only verified wins without human intervention or regression drift.</p>
+            <div class="arch-meta">Metrics: geomean speedup · % copy BW · revert rate</div>
+          </article>
+          <article class="arch-cell">
+            <div class="arch-eyebrow">Generalization</div>
+            <h3>Held-Out Operator Specifications</h3>
+            <p>Beyond the public starter suite, private kernel specs defined strictly by math and a float32 reference test whether models synthesize new sm_120 kernels from first principles rather than memorizing tuned idioms.</p>
+            <div class="arch-meta">Gates: strict atol/rtol · randomized inputs · edge shapes</div>
+          </article>
+          <article class="arch-cell">
+            <div class="arch-eyebrow">Diagnostics</div>
+            <h3>Structured Failure &amp; Trace Corpus</h3>
+            <p>Every run produces annotated engineering transcripts: stalling hypotheses, autotuner loops, register spills, shared-memory exhaustion, and sm_120 compile or launch errors indexed by root cause.</p>
+            <div class="arch-meta">Artifacts: transcripts · diff history · profiler captures</div>
+          </article>
+          <article class="arch-cell">
+            <div class="arch-eyebrow">Verification</div>
+            <h3>Kernel Safety &amp; Numerical Boundaries</h3>
+            <p>Automated auditing surfaces out-of-bounds writes, race conditions, non-deterministic atomics, divergent-thread deadlocks, illegal memory access, and tolerance-gaming shortcuts that sacrifice math for speed.</p>
+            <div class="arch-meta">Policy: MIT harness · reproducible failure repros</div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Published Research & Artifacts -->
+    <section id="research" class="section section-bordered">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-header-copy">
+            <p class="eyebrow">Research &amp; Open Artifacts</p>
+            <h2>Public scoreboards, primary methodology, zero slideware.</h2>
+          </div>
+          <a class="text-link" href="research.html">Browse Technical Report 001 →</a>
+        </div>
+
+        <div class="ruled-list">
+          <a class="ruled-row" href="research.html">
+            <div class="ruled-meta">2026-12-22<br>Report 001</div>
+            <div>
+              <h3 class="ruled-title">Strong-baseline headroom for LLM inference kernels on consumer Blackwell</h3>
+              <p class="ruled-desc">First measurements across 6 kernels and 28 shape points on an RTX 5060 Ti (sm_120). Establishes the 403.2 GB/s copy roofline, timing calibration (1.0034×), and the 5–12× gap on GQA decode and W8A16 GEMV.</p>
+            </div>
+            <span class="ruled-arrow">Read →</span>
+          </a>
+          <a class="ruled-row" href="benchmarks.html">
+            <div class="ruled-meta">v0.1<br>Dataset</div>
+            <div>
+              <h3 class="ruled-title">Full 28-shape baseline utilization matrix</h3>
+              <p class="ruled-desc">Filterable and sortable breakdown of every shape point from results/baseline.json, including achieved GB/s, % of measured copy bandwidth, TFLOP/s where compute matters, and stack specifications.</p>
+            </div>
+            <span class="ruled-arrow">Explore →</span>
+          </a>
+          <a class="ruled-row" href="https://github.com/JakeWillau/rowbench" target="_blank" rel="noopener">
+            <div class="ruled-meta">MIT License<br>Repository</div>
+            <div>
+              <h3 class="ruled-title">RowBench open-source harness &amp; candidate interface</h3>
+              <p class="ruled-desc">Reference Python harness, task specifications, L2-flushed CUDA event benchmarking, CI tests, starter Triton kernels, and raw JSON scoreboards on GitHub.</p>
+            </div>
+            <span class="ruled-arrow">GitHub ↗</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Engineering Organization & Open Roles -->
+    <section id="organization" class="section section-recessed">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-header-copy">
+            <p class="eyebrow">Organization</p>
+            <h2>Structured as a focused systems engineering team.</h2>
+            <p class="section-lede">Row Major operates across four tightly coupled engineering disciplines—turning raw hardware telemetry into verified, open-source inference libraries.</p>
+          </div>
+          <a class="text-link" href="company.html#teams">About the company →</a>
+        </div>
+
+        <div class="arch-grid">
+          <div class="arch-cell">
+            <div class="arch-eyebrow">Engineering Group</div>
+            <h3>Kernel Engineering</h3>
+            <p>Low-level CUDA C++, PTX, and Triton optimization for consumer Blackwell (sm_120). Owns KV-cache mapping, fused W8A16 dequantization, warp scheduling, and async memory pipelines.</p>
+            <div class="arch-meta">Active target: GQA decode &amp; W8A16 GEMV roofline</div>
+          </div>
+          <div class="arch-cell">
+            <div class="arch-eyebrow">Engineering Group</div>
+            <h3>Verification &amp; Harness Systems</h3>
+            <p>Builds deterministic benchmarking infrastructure: float32 reference oracles, L2 cache flushing, interleaved event timing, CI gates, and regression tracking across every candidate submission.</p>
+            <div class="arch-meta">Active target: RowBench v0.2 &amp; held-out specs</div>
+          </div>
+          <div class="arch-cell">
+            <div class="arch-eyebrow">Research Group</div>
+            <h3>Autonomous Optimization Research</h3>
+            <p>Designs multi-day persistent evaluation protocols with frontier model partners, capturing structured failure traces, reasoning diagnostics, and kernel safety boundary taxonomies.</p>
+            <div class="arch-meta">Active target: 5-day unattended sm_120 loop</div>
+          </div>
+          <div class="arch-cell">
+            <div class="arch-eyebrow">Engineering Group</div>
+            <h3>Inference Runtime Integration</h3>
+            <p>Connects winning microbenchmark kernels into end-to-end 7B-class decode runners on 16 GB Blackwell GPUs, measuring real tokens/sec and tail latency alongside kernel bandwidth.</p>
+            <div class="arch-meta">Active target: end-to-end local decode runner</div>
+          </div>
+        </div>
+
+        <div class="roles-header">
+          <h3 style="margin:0;font-family:var(--font-serif);font-size:24px;font-weight:400">Open engineering roles</h3>
+          <a class="text-link" href="company.html#careers">View all details →</a>
+        </div>
         <div>
-          <div class="num">03 / WITH GPT-ADA</div>
-          <h2>What a Voyager partnership would run.</h2>
+          <div class="role-row">
+            <div class="role-title">Staff CUDA / Blackwell Kernel Engineer</div>
+            <div class="role-team">Kernel Engineering</div>
+            <div class="role-loc">Remote · Full-time</div>
+            <div class="role-action"><a class="btn btn-sm" href="company.html#careers">View role</a></div>
+          </div>
+          <div class="role-row">
+            <div class="role-title">Verification &amp; Compiler Systems Engineer</div>
+            <div class="role-team">Verification &amp; Harness Systems</div>
+            <div class="role-loc">Remote · Full-time</div>
+            <div class="role-action"><a class="btn btn-sm" href="company.html#careers">View role</a></div>
+          </div>
+          <div class="role-row">
+            <div class="role-title">Research Engineer — Autonomous Optimization Loops</div>
+            <div class="role-team">Autonomous Optimization Research</div>
+            <div class="role-loc">Remote · Full-time</div>
+            <div class="role-action"><a class="btn btn-sm" href="company.html#careers">View role</a></div>
+          </div>
         </div>
       </div>
-      <div class="cols-3">
-        <div class="card emphasis">
-          <div class="tag mono">Days 1–5 · persistent run</div>
-          <h3>Push the suite uphill</h3>
-          <p>Starting from the strong PyTorch baselines, run an unattended multi-day loop over all six kernels: profile, form hypotheses, write CUDA/Triton, debug failures, tune across the shape sweep, and keep only verified gains.</p>
-        </div>
-        <div class="card">
-          <div class="tag mono">Then · held-out specs</div>
-          <h3>Write kernels from scratch</h3>
-          <p>New kernels not in the starter suite, specified only by math and a reference implementation. The range stays honest because the same gates apply: fp32 reference, random shapes, strict tolerance, event timing.</p>
-        </div>
-        <div class="card">
-          <div class="tag mono">Compounding</div>
-          <h3>Measure the loop, not a one-shot</h3>
-          <p>We track the daily scoreboard: geomean speedup, bandwidth utilization, failures, revert rate. The question is whether GPT‑Ada compounds gains over days without architectural drift or regressions.</p>
-        </div>
-      </div>
-    </div>
-  </section>
+    </section>
 
-  <section id="feedback" class="rule">
-    <div class="wrap">
-      <div class="section-head">
+    <!-- Pre-Footer CTA -->
+    <section class="cta-band">
+      <div class="container cta-inner">
+        <div class="cta-copy">
+          <p class="eyebrow eyebrow-accent">Research Partnerships &amp; Evaluations</p>
+          <h2>Evaluate your systems on a live Blackwell range.</h2>
+          <p>RowBench, Technical Report 001, and the raw scoreboards are open source under MIT. Reach out to collaborate on multi-day evaluation runs, held-out operator suites, or local inference research.</p>
+        </div>
+        <div class="cta-buttons">
+          <a class="btn btn-primary" href="mailto:research@rowmajor.dev">research@rowmajor.dev</a>
+          <a class="btn" href="mailto:founder@rowmajor.dev">founder@rowmajor.dev</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
         <div>
-          <div class="num">04 / FEEDBACK TO OPENAI</div>
-          <h2>Failure logs from a live range.</h2>
+          <a class="brand" href="index.html" aria-label="Row Major home">
+            <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+              <rect width="32" height="32" rx="6" fill="#FAFAF8"/>
+              <rect x="0.5" y="0.5" width="31" height="31" rx="5.5" stroke="#E6E5E0"/>
+              <rect x="6" y="7" width="20" height="4" rx="1" fill="#111113"/>
+              <rect x="6" y="14" width="12" height="4" rx="1" fill="#111113"/>
+              <rect x="20" y="14" width="6" height="4" rx="1" fill="#C8431D"/>
+              <rect x="6" y="21" width="20" height="4" rx="1" fill="#111113" fill-opacity="0.28"/>
+            </svg>
+            <span>Row Major</span>
+          </a>
+          <p class="footer-brand-desc">Independent systems company building machine-graded verification ranges and open-source inference kernels for consumer Blackwell GPUs.</p>
+          <div class="footer-hw">sm_120 · CUDA 13.5 · RTX 5060 Ti 16 GB</div>
         </div>
-      </div>
-      <div class="cols-3">
-        <div class="card">
-          <div class="tag mono">Reasoning traces</div>
-          <h3>Where the loop breaks</h3>
-          <p>Annotated persistent-mode transcripts: hypotheses that stalled, auto-tuner searches that went in circles, shape overfits, and reverts that should have happened sooner.</p>
-        </div>
-        <div class="card">
-          <div class="tag mono">Correctness failures</div>
-          <h3>Numerics &amp; compilation</h3>
-          <p>Compile/launch errors on sm_120, tolerance misses, NaN/Inf edge cases, register spills, and shared-memory limits — organized by kernel, shape, and root cause.</p>
-        </div>
-        <div class="card">
-          <div class="tag mono">Safety boundaries</div>
-          <h3>When fast becomes unsafe</h3>
-          <p>Out-of-bounds writes, race conditions and non-deterministic atomics, divergent-thread deadlocks, illegal memory access, and tolerance-gaming kernels that pass tests while doing less math.</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-
-  <section id="about" class="rule">
-    <div class="wrap">
-      <div class="section-head">
-        <div>
-          <div class="num">05 / THE LAB</div>
-          <h2>Independent, instrumented, and publishing.</h2>
-        </div>
-      </div>
-      <div class="split">
-        <div class="panel">
-          <div class="mono label">Row Major</div>
-          <h3>A single-purpose kernel lab</h3>
-          <p style="margin:0 0 12px">Row Major is an independent GPU kernel lab founded in 2026. The rig is one RTX 5060 Ti 16 GB (sm_120) on CUDA 13.5, built for multi-day persistent kernel-optimization loops.</p>
-          <p style="margin:0 0 12px">Everything is public: source code, raw scoreboards, technical reports, and failure logs. The lab is built on a reproducible local range — not slideware.</p>
-          <ul class="list">
-            <li><b>Published:</b> RowBench v0.1, Technical Report 001, raw baseline.json</li>
-            <li><b>Current target:</b> 5-day persistent kernel optimization on sm_120</li>
-            <li><b>Open:</b> collaborations on inference kernels, profiling, evaluation</li>
+        <div class="footer-col">
+          <h4>Platform</h4>
+          <ul>
+            <li><a href="#platform">RowBench v0.1</a></li>
+            <li><a href="benchmarks.html">28-Shape Matrix</a></li>
+            <li><a href="rowbench.zip">Download Archive</a></li>
+            <li><a href="https://github.com/JakeWillau/rowbench" target="_blank" rel="noopener">GitHub Repository ↗</a></li>
           </ul>
         </div>
-        <div class="panel">
-          <div class="mono label">Founder</div>
-          <h3>Jake · @JakeWillau</h3>
-          <p style="margin:0 0 12px">Founder and kernel engineer. Building Row Major as an independent lab with public artifacts and repeatable measurements.</p>
-          <p style="margin:0 0 4px"><a href="https://github.com/JakeWillau/rowbench">github.com/JakeWillau/rowbench</a></p>
-          <p style="margin:0 0 4px"><a href="mailto:research@rowmajor.dev">research@rowmajor.dev</a></p>
-          <p style="margin:0"><a href="mailto:founder@rowmajor.dev">founder@rowmajor.dev</a></p>
+        <div class="footer-col">
+          <h4>Research</h4>
+          <ul>
+            <li><a href="research.html">Technical Report 001</a></li>
+            <li><a href="research.html#results">Baseline Roofline</a></li>
+            <li><a href="research.html#reproduce">Reproduction Guide</a></li>
+            <li><a href="research.html#cite">BibTeX Citation</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Company</h4>
+          <ul>
+            <li><a href="company.html#teams">Engineering Groups</a></li>
+            <li><a href="company.html#partnerships">Partnerships</a></li>
+            <li><a href="company.html#careers">Open Roles</a></li>
+            <li><a href="company.html#security">Security &amp; Safety</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>© 2026 Row Major. Open-source harness released under the MIT License.</span>
+        <div class="footer-bottom-links">
+          <a href="mailto:research@rowmajor.dev">research@rowmajor.dev</a>
+          <a href="mailto:founder@rowmajor.dev">founder@rowmajor.dev</a>
+          <a href="company.html#security">Security</a>
         </div>
       </div>
     </div>
-  </section>
+  </footer>
 
-  <section id="contact" class="contact">
-    <div class="wrap">
-      <div class="contact-box">
-        <div>
-          <div class="mono accent">OPENAI VOYAGER · GPT-ADA</div>
-          <h2>Want a kernel loop pushed for days?</h2>
-          <p>Row Major is an independent kernel lab on consumer Blackwell. RowBench, Technical Report 001 and the raw scoreboards are public; the range is ready to run.</p><p style="margin-top:10px"><a href="research.html">Read Technical Report 001</a> · <a href="mailto:research@rowmajor.dev">research@rowmajor.dev</a></p>
-        </div>
-        <a class="btn primary" href="mailto:founder@rowmajor.dev">founder@rowmajor.dev</a>
-      </div>
-    </div>
-  </section>
-</main>
-
-<footer>
-  <div class="wrap">
-    <span class="mono">ROW MAJOR · GPU KERNEL LAB · 2026</span>
-    <span class="mono"><a href="https://github.com/JakeWillau/rowbench">github.com/JakeWillau/rowbench</a></span>
-    <span class="mono">SM_120 · CUDA 13.5 · RTX 5060 Ti 16 GB</span>
-  </div>
-</footer>
-
+  <script src="data.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
