@@ -1,7 +1,7 @@
 # OpenAI Voyager interest form — Row Major
 
 - **First name / Last name:** (Jake enters)
-- **Work email:** founder@rowmajor.ai (pending domain registration; alt: founder@rowmajor.com / founder@rowmajor.dev)
+- **Work email:** founder@rowmajor.dev (pending domain registration; alt: founder@rowmajor.com / founder@rowmajor.dev)
 - **Area of focus:** Software Engineering and Coding
 - **Company size:** 1-50
 - **Company name:** Row Major
