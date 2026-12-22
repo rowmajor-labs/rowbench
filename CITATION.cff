@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use RowBench, please cite it as below."
+title: "RowBench: machine-graded GPU kernel range on consumer Blackwell"
+version: 0.1.0
+date-released: 2026-12-22
+authors:
+  - name: "Row Major"
+url: "https://rowmajor.dev"
+repository-code: "https://github.com/JakeWillau/rowbench"
+license: MIT
+keywords:
+  - gpu-kernels
+  - cuda
+  - triton
+  - llm-inference
+  - benchmark
+  - blackwell
+  - sm-120

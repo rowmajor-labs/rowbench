@@ -202,6 +202,7 @@
     <nav>
       <a href="#problem">Problem</a>
       <a href="#testbed">Testbed</a>
+      <a href="research.html">Research</a>
       <a href="#plan">Plan</a>
       <a href="#feedback">Feedback</a>
       <a href="#contact">Contact</a>
@@ -301,6 +302,7 @@
         <span class="step">scoreboard.json</span>
       </div>
       <p class="note">A task passes only if every shape is finite, correctly shaped, correctly typed, and inside tolerance. One regression fails the task; the scoreboard records it. First measurement on sm_120: decode_attention 8–17% of copy bandwidth, int8_gemv ~19%, RoPE ~84%, softmax 83–92%, RMSNorm 95–98%, SwiGLU ~99%.</p>
+      <p class="note" style="margin-top:6px">Read <a href="research.html">Technical Report 001</a> for the full methodology and baseline results.</p>
 
       <table class="suite">
         <thead>
@@ -395,13 +397,46 @@
     </div>
   </section>
 
+
+  <section id="about" class="rule">
+    <div class="wrap">
+      <div class="section-head">
+        <div>
+          <div class="num">05 / THE LAB</div>
+          <h2>Independent, instrumented, and publishing.</h2>
+        </div>
+      </div>
+      <div class="split">
+        <div class="panel">
+          <div class="mono label">Row Major</div>
+          <h3>A single-purpose kernel lab</h3>
+          <p style="margin:0 0 12px">Row Major is an independent GPU kernel lab founded in 2026. The rig is one RTX 5060 Ti 16 GB (sm_120) on CUDA 13.5, built for multi-day persistent kernel-optimization loops.</p>
+          <p style="margin:0 0 12px">Everything is public: source code, raw scoreboards, technical reports, and failure logs. The lab is built on a reproducible local range — not slideware.</p>
+          <ul class="list">
+            <li><b>Published:</b> RowBench v0.1, Technical Report 001, raw baseline.json</li>
+            <li><b>Current target:</b> 5-day persistent kernel optimization on sm_120</li>
+            <li><b>Open:</b> collaborations on inference kernels, profiling, evaluation</li>
+          </ul>
+        </div>
+        <div class="panel">
+          <div class="mono label">Founder</div>
+          <h3>Jake · @JakeWillau</h3>
+          <p style="margin:0 0 12px">Founder and kernel engineer. Building Row Major as an independent lab with public artifacts and repeatable measurements.</p>
+          <p style="margin:0 0 4px"><a href="https://github.com/JakeWillau/rowbench">github.com/JakeWillau/rowbench</a></p>
+          <p style="margin:0 0 4px"><a href="mailto:research@rowmajor.dev">research@rowmajor.dev</a></p>
+          <p style="margin:0"><a href="mailto:founder@rowmajor.dev">founder@rowmajor.dev</a></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <section id="contact" class="contact">
     <div class="wrap">
       <div class="contact-box">
         <div>
           <div class="mono accent">OPENAI VOYAGER · GPT-ADA</div>
           <h2>Want a kernel loop pushed for days?</h2>
-          <p>Row Major is an independent kernel lab on consumer Blackwell. The open-source harness and first scoreboards are published; the range is ready to run.</p>
+          <p>Row Major is an independent kernel lab on consumer Blackwell. RowBench, Technical Report 001 and the raw scoreboards are public; the range is ready to run.</p><p style="margin-top:10px"><a href="research.html">Read Technical Report 001</a> · <a href="mailto:research@rowmajor.dev">research@rowmajor.dev</a></p>
         </div>
         <a class="btn primary" href="mailto:founder@rowmajor.dev">founder@rowmajor.dev</a>
       </div>

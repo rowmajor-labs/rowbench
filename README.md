@@ -1,6 +1,11 @@
 # Row Major — RowBench
 
+[![ci](https://github.com/JakeWillau/rowbench/actions/workflows/ci.yml/badge.svg)](https://github.com/JakeWillau/rowbench/actions/workflows/ci.yml)
+
 **Row Major** is an independent GPU kernel lab on consumer Blackwell. This repo is RowBench, the machine-graded range: it checks whether an autonomous agent can write LLM inference kernels that are correct on every shape and faster than strong PyTorch baselines.
+
+- **Technical Report 001:** [`docs/technical-report-001.md`](docs/technical-report-001.md) (published at https://rowmajor.dev/research.html)
+- **Raw baseline scoreboard:** [`results/baseline.json`](results/baseline.json)
 
 - Hardware target: **NVIDIA RTX 5060 Ti 16 GB** (sm_120, CUDA 13.5)
 - Framework: PyTorch CUDA (`torch 2.14.1+cu130` in `.venv`)
@@ -87,6 +92,13 @@ bench/
 results/         # scoreboards
 site/            # one-page lab site
 ```
+
+## Docs & metadata
+
+- [Technical Report 001](docs/technical-report-001.md)
+- [Contributing](CONTRIBUTING.md)
+- [Security / safety boundary cases](SECURITY.md)
+- [Citation metadata](CITATION.cff)
 
 ## License
 
