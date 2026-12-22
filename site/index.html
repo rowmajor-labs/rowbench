@@ -217,14 +217,14 @@
         <div>
           <div class="kicker mono"><span class="dot"></span> Independent GPU kernel lab</div>
           <h1>Kernels that <span>prove themselves.</span></h1>
-          <p class="lede">Row Major builds a machine-graded range for autonomous GPU kernel engineering on consumer Blackwell. Correctness, shape generalization, and speed are scored automatically — every run, every shape, no prose.</p>
+          <p class="lede">Row Major is building an open-source kernel library for local LLM inference on consumer Blackwell — with RowBench, a machine-graded range for autonomous kernel engineering. Correctness, shape generalization, and speed are scored automatically.</p>
           <div class="cta-row">
             <a class="btn primary" href="#testbed">See the testbed</a>
             <a class="btn" href="mailto:founder@rowmajor.dev">founder@rowmajor.dev</a>
           </div>
         </div>
-        <div class="terminal" aria-label="KernelBench terminal">
-          <div class="term-bar"><i></i><i></i><i></i><span class="term-title">rowmajor / kernelbench</span></div>
+        <div class="terminal" aria-label="RowBench terminal">
+          <div class="term-bar"><i></i><i></i><i></i><span class="term-title">rowmajor / rowbench</span></div>
 <pre class="term"><span class="cmd">$ python -m bench.run --candidate agent.kernels</span>
 <span class="dim">gpu</span>    RTX 5060 Ti · 16 GB · <span class="val">sm_120</span> · CUDA 13.5
 <span class="dim">suite</span>  rmsnorm · rope · swiglu · softmax
@@ -257,7 +257,7 @@
           <p>A single optimized kernel is a demo. <strong>A persistent loop that profiles, rewrites, verifies, benchmarks, and knows when to revert</strong> is the capability frontier models are still missing.</p>
           <p>On consumer Blackwell (<strong>RTX 5060 Ti, sm_120</strong>), public tuning knowledge is thin. The profitable moves live in coalesced access, shared-memory layout, register pressure, warp scheduling, async copy, and launch configuration — and every change can break numerics or a shape that worked yesterday.</p>
           <div class="pull">GPT‑6.3 Astra’s persistent mode scores 76.5% on KernelGen 1P and 48.4% on FrontierCode‑AA 2.0. Hard kernel and code work is still failing a quarter to half the time.</div>
-          <p>We want to know what happens when the model has a <strong>clean, adversarial, fully automatic range</strong> and several days to push a whole kernel suite uphill — without a human telling it which knob to turn next.</p>
+          <p>Even after torch.compile and SDPA, GQA decode attention reaches only <strong>8–17% of measured copy bandwidth</strong> and W8A16 GEMV <strong>~19%</strong> — 5–12× off the memory roofline. We want to know what happens when a model gets a <strong>clean, adversarial, fully automatic range</strong> and several days to push the whole suite uphill — without a human telling it which knob to turn next.</p>
         </div>
         <div class="facts">
           <div class="fact">
@@ -286,10 +286,10 @@
       <div class="section-head">
         <div>
           <div class="num">02 / THE TESTBED</div>
-          <h2>Row Major KernelBench: a ready-made range.</h2>
+          <h2>RowBench: a ready-made range.</h2>
         </div>
       </div>
-      <p class="section-sub">An open-source Python harness that loads a candidate module of CUDA or Triton kernels, runs it against a float32 PyTorch reference, sweeps shapes, times each kernel with CUDA events and an L2 flush, and writes a reproducible scoreboard.</p>
+      <p class="section-sub">An open-source Python harness that loads a candidate module of CUDA or Triton kernels, gates it against a float32 PyTorch reference, sweeps shapes, times each kernel with CUDA events, an L2 flush and best-of-N sampling, and writes a reproducible scoreboard. Baselines are strong: torch.compile-fused RoPE and SwiGLU, fused PyTorch RMSNorm/softmax, SDPA GQA attention, and torch.compile dequant + cuBLAS.</p>
 
       <div class="pipeline" aria-label="Pipeline">
         <span class="step">spec</span><span class="arrow">→</span>
@@ -297,10 +297,10 @@
         <span class="step">candidate kernel</span><span class="arrow">→</span>
         <span class="step">correctness gate</span><span class="arrow">→</span>
         <span class="step">shape sweep</span><span class="arrow">→</span>
-        <span class="step">median latency</span><span class="arrow">→</span>
+        <span class="step">best-of-N latency</span><span class="arrow">→</span>
         <span class="step">scoreboard.json</span>
       </div>
-      <p class="note">A task passes only if every shape is finite, correctly shaped, correctly typed, and inside tolerance. One regression fails the task; the scoreboard records it.</p>
+      <p class="note">A task passes only if every shape is finite, correctly shaped, correctly typed, and inside tolerance. One regression fails the task; the scoreboard records it. First measurement on sm_120: decode_attention 8–17% of copy bandwidth, int8_gemv ~19%, RoPE ~84%, softmax 83–92%, RMSNorm 95–98%, SwiGLU ~99%.</p>
 
       <table class="suite">
         <thead>
@@ -322,7 +322,7 @@
           <h3>What the scoreboard reports</h3>
           <ul class="list">
             <li><b>Correctness pass rate</b> — every shape, strict tolerance, finite output.</li>
-            <li><b>Geometric-mean speedup</b> vs PyTorch eager / torch.compile baseline.</li>
+            <li><b>Geometric-mean speedup</b> vs strong baselines — torch.compile-fused ops, fused PyTorch kernels, SDPA, cuBLAS.</li>
             <li><b>% of measured copy bandwidth</b> and TFLOP/s where useful math dominates.</li>
             <li><b>Regression count</b> across the suite — a speedup that breaks a prior kernel does not count.</li>
           </ul>
@@ -333,6 +333,7 @@
           <p style="margin:0 0 14px;color:var(--body)">A candidate is a module exposing <code style="font-family:var(--mono);font-size:13px;color:var(--ice)">KERNELS = {task_name: callable}</code>. The same harness runs the PyTorch baseline, a Triton kernel, or a CUDA C++ extension compiled for sm_120.</p>
 <pre class="term" style="padding:0;color:var(--body);font-size:12px;line-height:1.7"><span class="dim">$</span> python -m bench.run <span class="val">--candidate</span> bench.candidates.baseline
 <span class="dim">$</span> python -m bench.run <span class="val">--candidate</span> kernels.agent <span class="val">--out</span> results/day1.json</pre>
+          <p style="margin:14px 0 0"><a class="mono accent" href="rowbench.zip">Download rowbench.zip · v0.1</a></p>
         </div>
       </div>
     </div>
@@ -350,7 +351,7 @@
         <div class="card emphasis">
           <div class="tag mono">Days 1–5 · persistent run</div>
           <h3>Push the suite uphill</h3>
-          <p>Starting from the PyTorch baseline, run an unattended multi-day loop over all six kernels: profile, form hypotheses, write CUDA/Triton, debug failures, tune across the shape sweep, and keep only verified gains.</p>
+          <p>Starting from the strong PyTorch baselines, run an unattended multi-day loop over all six kernels: profile, form hypotheses, write CUDA/Triton, debug failures, tune across the shape sweep, and keep only verified gains.</p>
         </div>
         <div class="card">
           <div class="tag mono">Then · held-out specs</div>
@@ -400,7 +401,7 @@
         <div>
           <div class="mono accent">OPENAI VOYAGER · GPT-ADA</div>
           <h2>Want a kernel loop pushed for days?</h2>
-          <p>Row Major is an independent kernel lab on consumer Blackwell. The harness is being open-sourced; the range is ready to run.</p>
+          <p>Row Major is an independent kernel lab on consumer Blackwell. The open-source harness and first scoreboards are published; the range is ready to run.</p>
         </div>
         <a class="btn primary" href="mailto:founder@rowmajor.dev">founder@rowmajor.dev</a>
       </div>
@@ -411,7 +412,7 @@
 <footer>
   <div class="wrap">
     <span class="mono">ROW MAJOR · GPU KERNEL LAB · 2026</span>
-    <span class="mono"><a href="https://github.com/rowmajor-labs">github.com/rowmajor-labs</a></span>
+    <span class="mono"><a href="rowbench.zip">rowbench.zip · v0.1</a></span>
     <span class="mono">SM_120 · CUDA 13.5 · RTX 5060 Ti 16 GB</span>
   </div>
 </footer>

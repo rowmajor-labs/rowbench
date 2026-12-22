@@ -1,6 +1,6 @@
-# Row Major — KernelBench
+# Row Major — RowBench
 
-**Row Major** is an independent GPU kernel lab on consumer Blackwell. This repo is the machine-graded testbed: it checks whether an autonomous agent can write LLM inference kernels that are correct on every shape and faster than strong PyTorch baselines.
+**Row Major** is an independent GPU kernel lab on consumer Blackwell. This repo is RowBench, the machine-graded range: it checks whether an autonomous agent can write LLM inference kernels that are correct on every shape and faster than strong PyTorch baselines.
 
 - Hardware target: **NVIDIA RTX 5060 Ti 16 GB** (sm_120, CUDA 13.5)
 - Framework: PyTorch CUDA (`torch 2.14.1+cu130` in `.venv`)
@@ -25,18 +25,18 @@ There is also a working Triton example (two starter kernels) to prove the custom
 
 ## Baseline readings (RTX 5060 Ti 16 GB, quick run)
 
-Measured device copy bandwidth: ~372 GB/s. PyTorch baselines leave real headroom:
+Strong baselines: fused PyTorch `rms_norm`, PyTorch CUDA `softmax`, `torch.compile`-fused `rope`/`swiglu`, SDPA with GQA, and `torch.compile` dequant + cuBLAS for `int8_gemv`. Measured device copy bandwidth: ~395 GB/s. Headroom that remains:
 
-| task | baseline bandwidth | % copy BW |
-|---|---|---|
-| `rmsnorm` | ~380 GB/s | ~102% |
-| `rope` | 61-70 GB/s | ~16-19% |
-| `swiglu` | ~232 GB/s | ~62% |
-| `softmax` | 328-351 GB/s | ~88-94% |
-| `decode_attention` | 31-67 GB/s | ~8-18% |
-| `int8_gemv` | 33-40 GB/s | ~9-11% |
+| task | strong baseline | baseline bandwidth | % copy BW |
+|---|---|---|---|
+| `rmsnorm` | PyTorch fused rms_norm | 377-388 GB/s | 95-98% |
+| `rope` | torch.compile fused | 331-338 GB/s | 84-85% |
+| `swiglu` | torch.compile fused | 391-392 GB/s | 99% |
+| `softmax` | PyTorch CUDA softmax | 329-362 GB/s | 83-92% |
+| `decode_attention` | SDPA + GQA | 31-67 GB/s | 8-17% |
+| `int8_gemv` | torch.compile dequant + cuBLAS | 75-78 GB/s | 19-20% |
 
-The example Triton `swiglu` kernel already passes all five shapes at ~1.77x geomean (390 GB/s, ~105% copy BW).
+The example Triton `swiglu` kernel passes all five shapes at ~1.02x vs the compiled baseline (about 395-404 GB/s, ~101-104% copy BW); the `rmsnorm` example is ~1.00x. The starter examples show the interface works — the hard headroom is in GQA decode attention and W8A16 GEMV (5-12x to roofline).
 
 ## Write a candidate
 
@@ -72,17 +72,17 @@ Any task you omit falls back to the PyTorch baseline. A candidate function takes
 - **Bandwidth:** minimum bytes moved divided by candidate latency, as % of measured device copy bandwidth.
 - **Overall:** geometric mean of passing task speedups + count of tasks passed.
 
-Timing uses CUDA events with a 256 MB L2 flush before each timed call and a median over repeated launches. See `bench/harness.py`.
+Timing uses CUDA events with a 256 MB L2 flush before each call, interleaved baseline/candidate order, and best-of-N (minimum) over repeated launches to filter OS/WDDM scheduling jitter. See `bench/harness.py`.
 
 ## Layout
 
 ```
 bench/
-  spec.py        # tasks, references, PyTorch baselines, byte/FLOP models
+  spec.py        # tasks, references, strong PyTorch baselines, byte/FLOP models
   harness.py     # correctness gate, do_bench, score()
   run.py         # CLI
   candidates/
-    baseline.py  # PyTorch baseline (score = 1.0x)
+    baseline.py  # strong PyTorch baseline (score = 1.0x)
 results/         # scoreboards
 site/            # one-page lab site
 ```

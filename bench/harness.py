@@ -1,4 +1,4 @@
-"""Row Major KernelBench — correctness + performance harness."""
+"""Row Major RowBench — correctness + performance harness."""
 from __future__ import annotations
 
 import importlib
@@ -41,17 +41,26 @@ def gpu_metadata() -> dict:
     return meta
 
 
+def _warm_gpu(device: torch.device) -> None:
+    """Bring GPU clocks up before measuring copy bandwidth / baselines."""
+    a = torch.randn(4096, 4096, device=device, dtype=torch.float16)
+    for _ in range(8):
+        a = a @ a
+    torch.cuda.synchronize(device)
+
+
 def measure_device_bandwidth(device: torch.device, nbytes: int = 256 * 1024 * 1024) -> float:
     """Measure a simple device-to-device copy bandwidth in GB/s (read + write)."""
+    _warm_gpu(device)
     n = nbytes // 2  # fp16 elements
     a = torch.empty(n, device=device, dtype=torch.float16)
     b = torch.empty(n, device=device, dtype=torch.float16)
     a.normal_()
-    for _ in range(5):
+    for _ in range(10):
         b.copy_(a)
     torch.cuda.synchronize(device)
     times = []
-    for _ in range(20):
+    for _ in range(40):
         s = torch.cuda.Event(enable_timing=True)
         e = torch.cuda.Event(enable_timing=True)
         s.record()
@@ -59,30 +68,46 @@ def measure_device_bandwidth(device: torch.device, nbytes: int = 256 * 1024 * 10
         e.record()
         torch.cuda.synchronize(device)
         times.append(s.elapsed_time(e))
-    med_ms = statistics.median(times)
-    return (nbytes * 2) / (med_ms / 1000) / 1e9  # bytes read + written
+    best_ms = min(times)
+    return (nbytes * 2) / (best_ms / 1000) / 1e9  # bytes read + written
 
 
-def do_bench(fn: Callable[[], torch.Tensor], warmup: int = 15, rep: int = 40,
-             flush: bool = True, device: torch.device | None = None) -> float:
-    """Median kernel time in milliseconds using CUDA events and an L2 flush."""
+def do_bench_pair(fn_base: Callable[[], torch.Tensor], fn_cand: Callable[[], torch.Tensor],
+                  warmup: int = 15, rep: int = 40, flush: bool = True,
+                  device: torch.device | None = None) -> tuple[float, float]:
+    """Interleaved best-of-N timing of baseline vs candidate (ms), with L2 flush.
+
+    Alternating order removes clock/ramp bias between the two measurements;
+    minimum filters OS/WDDM scheduling jitter (same-function pairs agree ~1.00x).
+    """
     device = device or torch.device("cuda")
     cache = torch.empty(int(256e6 // 4), dtype=torch.int32, device=device) if flush else None
     for _ in range(warmup):
-        fn()
+        fn_base()
+        fn_cand()
     torch.cuda.synchronize(device)
-    times = []
-    for _ in range(rep):
-        if cache is not None:
-            cache.zero_()
-        start = torch.cuda.Event(enable_timing=True)
-        end = torch.cuda.Event(enable_timing=True)
-        start.record()
-        fn()
-        end.record()
-        torch.cuda.synchronize(device)
-        times.append(start.elapsed_time(end))
-    return statistics.median(times)
+    t_base, t_cand = [], []
+    for i in range(rep):
+        order = (0, 1) if i % 2 == 0 else (1, 0)
+        for which in order:
+            if cache is not None:
+                cache.zero_()
+            start = torch.cuda.Event(enable_timing=True)
+            end = torch.cuda.Event(enable_timing=True)
+            start.record()
+            (fn_base if which == 0 else fn_cand)()
+            end.record()
+            torch.cuda.synchronize(device)
+            ms = start.elapsed_time(end)
+            (t_base if which == 0 else t_cand).append(ms)
+    return min(t_base), min(t_cand)
+
+
+# Backwards-compatible single-function timer.
+def do_bench(fn: Callable[[], torch.Tensor], warmup: int = 15, rep: int = 40,
+             flush: bool = True, device: torch.device | None = None) -> float:
+    base_ms, _ = do_bench_pair(fn, fn, warmup=warmup, rep=rep, flush=flush, device=device)
+    return base_ms
 
 
 def run_correctness(task, fn, shape, device) -> dict:
@@ -152,7 +177,7 @@ def score(module_path: str | None = None, tasks: list[str] | None = None,
         fn = kernels.get(tname, task.baseline)
         rows = []
         task_speedups = []
-        print(f"== {tname}: {task.description}")
+        print(f"== {tname}: {task.description} [baseline: {task.baseline_label}]")
         for shape in task.shapes:
             label = shape_label(task, shape)
             corr = run_correctness(task, fn, shape, device)
@@ -165,8 +190,10 @@ def score(module_path: str | None = None, tasks: list[str] | None = None,
                 continue
             inputs = task.make_inputs(shape, device)
             with torch.no_grad():
-                base_ms = do_bench(lambda: task.baseline(*inputs), warmup=warmup, rep=rep, device=device)
-                cand_ms = do_bench(lambda: fn(*inputs), warmup=warmup, rep=rep, device=device)
+                base_ms, cand_ms = do_bench_pair(
+                    lambda: task.baseline(*inputs), lambda: fn(*inputs),
+                    warmup=warmup, rep=rep, device=device,
+                )
             speedup = base_ms / cand_ms if cand_ms > 0 else float("inf")
             task_speedups.append(speedup)
             row = {
@@ -190,6 +217,7 @@ def score(module_path: str | None = None, tasks: list[str] | None = None,
             all_speedups.append(gmean)
         report["tasks"][tname] = {
             "description": task.description,
+            "baseline_label": task.baseline_label,
             "passed": task_ok,
             "speedup_geomean": round(gmean, 4) if gmean else None,
             "rows": rows,

@@ -7,7 +7,7 @@ from .harness import score
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Row Major KernelBench runner")
+    ap = argparse.ArgumentParser(description="Row Major RowBench runner")
     ap.add_argument("--candidate", default="bench.candidates.baseline",
                     help="module[:attr] exposing KERNELS={task: fn}; default: PyTorch baseline")
     ap.add_argument("--tasks", default="", help="comma-separated subset of tasks (default: all)")

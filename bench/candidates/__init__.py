@@ -1,1 +1,1 @@
-"""Candidate kernels for Row Major KernelBench."""
+"""Candidate kernels for Row Major RowBench."""

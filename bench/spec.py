@@ -1,4 +1,4 @@
-"""Row Major KernelBench — task specifications.
+"""Row Major / RowBench — task specifications.
 
 Each task defines:
   * input shapes (a sweep, not one cherry-picked shape)
@@ -32,6 +32,7 @@ class Task:
     bytes_moved: Callable[[dict[str, int]], int]
     flops: Callable[[dict[str, int]], int] | None = None
     tags: tuple[str, ...] = field(default_factory=tuple)
+    baseline_label: str = "PyTorch eager"
 
 
 # ---------------------------------------------------------------------------
@@ -141,31 +142,52 @@ def int8_gemv_ref(x, w, scale):
 # PyTorch baselines (speed reference)
 # ---------------------------------------------------------------------------
 
+def _torch_compile(fn):
+    """Compile strong PyTorch baselines once, dynamically across shapes."""
+    try:
+        return torch.compile(fn, dynamic=True)
+    except Exception:
+        return fn
+
+
 def rmsnorm_baseline(x, w, eps=1e-5):
+    # CUDA fused RMSNorm kernel in PyTorch (strong library baseline).
     return torch.nn.functional.rms_norm(x, (x.shape[-1],), w, eps)
 
 
-def rope_baseline(x, cos, sin):
+def _rope_baseline_eager(x, cos, sin):
     c = cos.to(x.dtype)
     s = sin.to(x.dtype)
     return x * c + _rotate_half(x) * s
 
 
-def swiglu_baseline(gate, up):
+rope_baseline = _torch_compile(_rope_baseline_eager)
+
+
+def _swiglu_baseline_eager(gate, up):
     return (torch.nn.functional.silu(gate) * up).to(torch.float16)
 
 
+swiglu_baseline = _torch_compile(_swiglu_baseline_eager)
+
+
 def softmax_baseline(x):
+    # PyTorch's optimized CUDA softmax (strong library baseline).
     return torch.softmax(x, dim=-1)
 
 
 def decode_attention_baseline(q, k, v):
+    # SDPA (FlashAttention / memory-efficient CUDA kernels where selected).
     return torch.nn.functional.scaled_dot_product_attention(q, k, v, enable_gqa=True)
 
 
-def int8_gemv_baseline(x, w, scale):
+def _int8_gemv_baseline_eager(x, w, scale):
     wd = w.to(x.dtype) * scale.unsqueeze(1)
     return x @ wd.t()
+
+
+# Inductor fuses the dequant and dispatches the matmul to cuBLAS.
+int8_gemv_baseline = _torch_compile(_int8_gemv_baseline_eager)
 
 
 # ---------------------------------------------------------------------------
@@ -232,6 +254,7 @@ TASKS: dict[str, Task] = {
         baseline=rmsnorm_baseline,
         bytes_moved=_bytes_rmsnorm,
         tags=("memory-bound", "norm"),
+        baseline_label="PyTorch fused rms_norm (CUDA)",
     ),
     "rope": Task(
         name="rope",
@@ -251,6 +274,7 @@ TASKS: dict[str, Task] = {
         baseline=rope_baseline,
         bytes_moved=_bytes_rope,
         tags=("memory-bound", "position"),
+        baseline_label="torch.compile dynamic (fused)",
     ),
     "swiglu": Task(
         name="swiglu",
@@ -271,6 +295,7 @@ TASKS: dict[str, Task] = {
         baseline=swiglu_baseline,
         bytes_moved=_bytes_swiglu,
         tags=("memory-bound", "mlp"),
+        baseline_label="torch.compile dynamic (fused)",
     ),
     "softmax": Task(
         name="softmax",
@@ -290,6 +315,7 @@ TASKS: dict[str, Task] = {
         baseline=softmax_baseline,
         bytes_moved=_bytes_softmax,
         tags=("memory-bound", "reduction"),
+        baseline_label="PyTorch CUDA softmax",
     ),
     "decode_attention": Task(
         name="decode_attention",
@@ -310,6 +336,7 @@ TASKS: dict[str, Task] = {
         bytes_moved=_bytes_attention,
         flops=_flops_attention,
         tags=("memory-bound", "attention"),
+        baseline_label="SDPA + GQA (CUDA)",
     ),
     "int8_gemv": Task(
         name="int8_gemv",
@@ -332,6 +359,7 @@ TASKS: dict[str, Task] = {
         bytes_moved=_bytes_int8_gemv,
         flops=_flops_int8_gemv,
         tags=("memory-bound", "quantized", "gemm"),
+        baseline_label="torch.compile dequant + cuBLAS",
     ),
 }
 
