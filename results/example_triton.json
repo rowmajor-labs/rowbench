@@ -1,0 +1,159 @@
+{
+  "meta": {
+    "timestamp": "2026-12-22T16:29:34.718939+00:00",
+    "python": "3.12.10",
+    "torch": "2.14.1+cu130",
+    "cuda": "13.0",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "cuda_available": true,
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "capability": "12.0",
+    "vram_gb": 15.93,
+    "multi_processor_count": 36,
+    "sm_clock_ghz": 2.572,
+    "device_bandwidth_gbs": 372.0
+  },
+  "candidate_module": "bench.candidates.example_triton",
+  "quick": true,
+  "tasks": {
+    "swiglu": {
+      "description": "Fused SiLU(gate) * up elementwise MLP activation.",
+      "passed": true,
+      "speedup_geomean": 1.7701,
+      "rows": [
+        {
+          "shape": "M=8192 N=8192",
+          "correct": true,
+          "max_abs_err": 0.0101165771484375,
+          "max_rel_err": 0.029627017676830292,
+          "baseline_ms": 1.8857,
+          "candidate_ms": 1.03086,
+          "speedup": 1.8292,
+          "bandwidth_gbs": 390.6,
+          "pct_of_copy_bw": 105.0,
+          "tflops": null
+        },
+        {
+          "shape": "M=4096 N=16384",
+          "correct": true,
+          "max_abs_err": 0.0101165771484375,
+          "max_rel_err": 0.029627017676830292,
+          "baseline_ms": 1.73493,
+          "candidate_ms": 1.13309,
+          "speedup": 1.5312,
+          "bandwidth_gbs": 355.4,
+          "pct_of_copy_bw": 95.5,
+          "tflops": null
+        },
+        {
+          "shape": "M=16384 N=4096",
+          "correct": true,
+          "max_abs_err": 0.0101165771484375,
+          "max_rel_err": 0.029627017676830292,
+          "baseline_ms": 1.9959,
+          "candidate_ms": 1.03168,
+          "speedup": 1.9346,
+          "bandwidth_gbs": 390.3,
+          "pct_of_copy_bw": 104.9,
+          "tflops": null
+        },
+        {
+          "shape": "M=2048 N=28672",
+          "correct": true,
+          "max_abs_err": 0.0101165771484375,
+          "max_rel_err": 0.029627017676830292,
+          "baseline_ms": 1.52146,
+          "candidate_ms": 0.90318,
+          "speedup": 1.6845,
+          "bandwidth_gbs": 390.1,
+          "pct_of_copy_bw": 104.9,
+          "tflops": null
+        },
+        {
+          "shape": "M=32768 N=2048",
+          "correct": true,
+          "max_abs_err": 0.0101165771484375,
+          "max_rel_err": 0.029627017676830292,
+          "baseline_ms": 1.9584,
+          "candidate_ms": 1.02878,
+          "speedup": 1.9036,
+          "bandwidth_gbs": 391.4,
+          "pct_of_copy_bw": 105.2,
+          "tflops": null
+        }
+      ]
+    },
+    "rmsnorm": {
+      "description": "RMSNorm over the last dim (fp16 in/out, fp32 weights math).",
+      "passed": true,
+      "speedup_geomean": 1.0071,
+      "rows": [
+        {
+          "shape": "M=8192 N=4096",
+          "correct": true,
+          "max_abs_err": 0.0021924972534179688,
+          "max_rel_err": 0.02803625352680683,
+          "baseline_ms": 0.35139,
+          "candidate_ms": 0.35174,
+          "speedup": 0.999,
+          "bandwidth_gbs": 381.6,
+          "pct_of_copy_bw": 102.6,
+          "tflops": null
+        },
+        {
+          "shape": "M=16384 N=2048",
+          "correct": true,
+          "max_abs_err": 0.001953125,
+          "max_rel_err": 0.02620316855609417,
+          "baseline_ms": 0.35403,
+          "candidate_ms": 0.35651,
+          "speedup": 0.993,
+          "bandwidth_gbs": 376.5,
+          "pct_of_copy_bw": 101.2,
+          "tflops": null
+        },
+        {
+          "shape": "M=4096 N=8192",
+          "correct": true,
+          "max_abs_err": 0.001953125,
+          "max_rel_err": 0.029280129820108414,
+          "baseline_ms": 0.3584,
+          "candidate_ms": 0.35346,
+          "speedup": 1.014,
+          "bandwidth_gbs": 379.8,
+          "pct_of_copy_bw": 102.1,
+          "tflops": null
+        },
+        {
+          "shape": "M=2048 N=7168",
+          "correct": true,
+          "max_abs_err": 0.001953125,
+          "max_rel_err": 0.02786032296717167,
+          "baseline_ms": 0.15462,
+          "candidate_ms": 0.1521,
+          "speedup": 1.0166,
+          "bandwidth_gbs": 386.2,
+          "pct_of_copy_bw": 103.8,
+          "tflops": null
+        },
+        {
+          "shape": "M=32768 N=1024",
+          "correct": true,
+          "max_abs_err": 0.001953125,
+          "max_rel_err": 0.02903607301414013,
+          "baseline_ms": 0.35563,
+          "candidate_ms": 0.35106,
+          "speedup": 1.013,
+          "bandwidth_gbs": 382.3,
+          "pct_of_copy_bw": 102.8,
+          "tflops": null
+        }
+      ]
+    }
+  },
+  "overall": {
+    "tasks_passed": 2,
+    "tasks_total": 2,
+    "speedup_geomean": 1.3351
+  }
+}

@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.pyc
+results/*.json
+!results/baseline_quick.json
+!results/example_triton.json

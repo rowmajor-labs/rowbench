@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Row Major — a machine-graded range for autonomous GPU kernels</title>
+<meta name="description" content="Row Major is an independent GPU kernel lab building a correctness-and-performance testbed for autonomous kernel engineering on consumer Blackwell.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=Unbounded:wght@700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --void: #04060c;
+    --midnight: #0a1636;
+    --panel: #081021;
+    --line: rgba(95, 178, 255, .18);
+    --line-strong: rgba(95, 178, 255, .34);
+    --ice: #d9f2ff;
+    --ice-mid: #5fb2ff;
+    --signal: #3d8bff;
+    --emerald: #19d374;
+    --emerald-soft: #dcffe9;
+    --ink: #e6f2ff;
+    --body: #b6c6e3;
+    --muted: #8fa3c7;
+    --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --sans: "Space Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --display: "Unbounded", "Space Grotesk", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background:
+      radial-gradient(1100px 600px at 78% -10%, rgba(10, 22, 54, .95), transparent 62%),
+      radial-gradient(700px 420px at 8% 18%, rgba(18, 199, 106, .07), transparent 60%),
+      var(--void);
+    color: var(--body);
+    font-family: var(--sans);
+    font-size: 17px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--ice-mid); text-decoration: none; }
+  a:hover { color: var(--ice); }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 28px; }
+  .mono { font-family: var(--mono); font-weight: 600; letter-spacing: .14em; text-transform: uppercase; font-size: 12px; }
+  .label { color: var(--muted); }
+  .accent { color: var(--ice-mid); }
+  .green { color: var(--emerald); }
+  .rule { border-top: 1px solid var(--line); }
+
+  header {
+    position: sticky; top: 0; z-index: 10;
+    background: rgba(4, 6, 12, .82);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+  }
+  header .wrap { display: flex; justify-content: space-between; align-items: center; height: 68px; gap: 20px; }
+  .brand { font-family: var(--display); font-weight: 800; font-size: 18px; letter-spacing: -.02em; color: var(--ice); }
+  .brand em { font-style: normal; color: var(--emerald); }
+  nav { display: flex; gap: 22px; flex-wrap: wrap; }
+  nav a { font-family: var(--mono); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  nav a:hover { color: var(--ice); }
+
+  .hero { padding: 92px 0 64px; position: relative; overflow: hidden; }
+  .hero::after {
+    content: ""; position: absolute; right: -160px; top: 40px; width: 520px; height: 520px;
+    background: radial-gradient(circle, rgba(61, 139, 255, .16), transparent 66%);
+    pointer-events: none;
+  }
+  .hero-grid { display: grid; grid-template-columns: 1.08fr .92fr; gap: 56px; align-items: center; position: relative; z-index: 1; }
+  .kicker { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; color: var(--muted); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--emerald); box-shadow: 0 0 12px rgba(25, 211, 116, .8); }
+  h1 {
+    font-family: var(--display); font-weight: 900; color: var(--ice);
+    font-size: clamp(38px, 5.4vw, 68px); line-height: 1.02; letter-spacing: -.045em;
+    margin: 0 0 24px;
+  }
+  h1 span { color: var(--emerald); }
+  .lede { font-size: 19px; max-width: 560px; color: var(--body); margin: 0 0 30px; }
+  .cta-row { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 10px; padding: 12px 18px;
+    border: 1px solid var(--line-strong); border-radius: 4px; color: var(--ice);
+    font-family: var(--mono); font-size: 12px; letter-spacing: .12em; text-transform: uppercase;
+    background: rgba(10, 22, 54, .55);
+  }
+  .btn:hover { border-color: var(--ice-mid); background: rgba(10, 22, 54, .9); color: var(--ice); }
+  .btn.primary { background: var(--ice); color: #06102e; border-color: var(--ice); font-weight: 700; }
+  .btn.primary:hover { background: #fff; color: #06102e; }
+
+  .terminal {
+    background: linear-gradient(180deg, rgba(10, 22, 54, .86), rgba(6, 12, 26, .92));
+    border: 1px solid var(--line-strong); border-radius: 8px; overflow: hidden;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, .45);
+  }
+  .term-bar { display: flex; align-items: center; gap: 8px; padding: 11px 14px; border-bottom: 1px solid var(--line); background: rgba(4, 6, 12, .45); }
+  .term-bar i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; background: #2a3a5c; }
+  .term-bar i:nth-child(1) { background: var(--ice-mid); }
+  .term-bar i:nth-child(2) { background: var(--emerald); }
+  .term-title { margin-left: 8px; font-family: var(--mono); font-size: 11px; letter-spacing: .08em; color: var(--muted); }
+  pre.term {
+    margin: 0; padding: 22px 22px 24px; font-family: var(--mono); font-size: 12.5px; line-height: 1.75;
+    letter-spacing: 0; text-transform: none; color: var(--body); overflow-x: auto; white-space: pre;
+  }
+  .term .cmd { color: var(--ice); }
+  .term .ok { color: var(--emerald); }
+  .term .dim { color: var(--muted); }
+  .term .val { color: var(--ice-mid); }
+
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin-top: 64px; }
+  .stat { padding: 22px 20px; border-left: 1px solid var(--line); }
+  .stat:first-child { border-left: 0; }
+  .stat b { display: block; font-family: var(--display); font-weight: 800; color: var(--ice); font-size: 25px; letter-spacing: -.03em; line-height: 1.1; margin-bottom: 6px; }
+  .stat span { font-family: var(--mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+
+  section { padding: 88px 0; }
+  .section-head { display: flex; justify-content: space-between; align-items: baseline; gap: 24px; margin-bottom: 36px; }
+  .section-head .num { font-family: var(--mono); font-size: 12px; color: var(--emerald); letter-spacing: .16em; }
+  h2 { font-family: var(--display); font-weight: 800; color: var(--ice); font-size: clamp(28px, 3.4vw, 42px); line-height: 1.08; letter-spacing: -.035em; margin: 8px 0 0; max-width: 720px; }
+  .section-sub { max-width: 680px; color: var(--body); margin: 16px 0 0; }
+  .cols-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .card { background: rgba(8, 16, 33, .72); border: 1px solid var(--line); border-radius: 6px; padding: 26px 24px; }
+  .card h3 { margin: 0 0 10px; color: var(--ice); font-size: 18px; letter-spacing: -.01em; }
+  .card p { margin: 0; font-size: 15.5px; color: var(--body); }
+  .card .tag { margin-bottom: 18px; color: var(--emerald); }
+  .card.emphasis { border-color: var(--line-strong); background: linear-gradient(180deg, rgba(13, 28, 62, .82), rgba(8, 16, 33, .74)); }
+
+  .problem-grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: 44px; align-items: start; }
+  .prose p { margin: 0 0 18px; }
+  .prose strong { color: var(--ice); font-weight: 600; }
+  .pull {
+    border-left: 2px solid var(--emerald); padding: 4px 0 4px 20px; margin: 26px 0;
+    color: var(--ice); font-size: 19px; line-height: 1.45; letter-spacing: -.01em;
+  }
+  .facts { border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: rgba(8, 16, 33, .6); }
+  .fact { padding: 18px 20px; border-top: 1px solid var(--line); display: grid; grid-template-columns: 118px 1fr; gap: 16px; align-items: baseline; }
+  .fact:first-child { border-top: 0; }
+  .fact .k { font-family: var(--mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  .fact .v { color: var(--ice); font-size: 15px; line-height: 1.45; }
+  .fact .v small { display: block; color: var(--body); font-size: 13.5px; margin-top: 4px; }
+
+  .suite { width: 100%; border-collapse: collapse; margin-top: 30px; font-size: 14.5px; }
+  .suite th { text-align: left; font-family: var(--mono); font-weight: 600; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); padding: 0 16px 12px 0; border-bottom: 1px solid var(--line-strong); }
+  .suite td { padding: 15px 16px 15px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .suite td:first-child { color: var(--ice); font-family: var(--mono); font-size: 13px; letter-spacing: .02em; white-space: nowrap; }
+  .suite td:nth-child(2) { color: var(--body); }
+  .suite td:last-child { color: var(--muted); font-family: var(--mono); font-size: 11px; letter-spacing: .08em; white-space: nowrap; }
+
+  .pipeline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 26px 0 8px; }
+  .step { font-family: var(--mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; padding: 7px 11px; border: 1px solid var(--line-strong); border-radius: 3px; background: rgba(10, 22, 54, .55); color: var(--ice); white-space: nowrap; }
+  .arrow { color: var(--muted); font-family: var(--mono); font-size: 12px; }
+  .note { color: var(--muted); font-size: 13.5px; margin-top: 12px; }
+
+  .list { margin: 20px 0 0; padding: 0; list-style: none; }
+  .list li { position: relative; padding: 0 0 16px 28px; color: var(--body); }
+  .list li::before { content: "→"; position: absolute; left: 0; top: 0; color: var(--emerald); font-family: var(--mono); font-size: 13px; }
+  .list li b { color: var(--ice); font-weight: 600; }
+
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 28px; }
+  .panel { border: 1px solid var(--line); border-radius: 6px; padding: 26px 24px; background: rgba(8, 16, 33, .65); }
+  .panel h3 { margin: 0 0 14px; color: var(--ice); font-size: 17px; }
+  .panel .mono { color: var(--muted); margin-bottom: 10px; }
+
+  .contact { padding: 76px 0 90px; }
+  .contact-box { border: 1px solid var(--line-strong); border-radius: 8px; padding: 42px 40px; background: linear-gradient(135deg, rgba(10, 22, 54, .9), rgba(6, 12, 26, .9)); display: flex; justify-content: space-between; gap: 30px; align-items: center; flex-wrap: wrap; }
+  .contact h2 { margin: 8px 0 10px; }
+  .contact p { margin: 0; color: var(--body); max-width: 520px; }
+
+  footer { border-top: 1px solid var(--line); padding: 26px 0 40px; }
+  footer .wrap { display: flex; justify-content: space-between; gap: 18px; flex-wrap: wrap; align-items: center; }
+  footer .mono { color: var(--muted); font-size: 11px; }
+  footer a { color: var(--muted); }
+  footer a:hover { color: var(--ice); }
+
+  @media (max-width: 900px) {
+    .hero-grid, .problem-grid, .split { grid-template-columns: 1fr; gap: 34px; }
+    .stats { grid-template-columns: 1fr 1fr; }
+    .stat:nth-child(3) { border-left: 0; border-top: 1px solid var(--line); }
+    .stat:nth-child(4) { border-top: 1px solid var(--line); }
+    .cols-3 { grid-template-columns: 1fr; }
+    nav { display: none; }
+    .hero { padding-top: 64px; }
+    .suite td:nth-child(2) { display: none; }
+  }
+  @media (max-width: 560px) {
+    .wrap { padding: 0 18px; }
+    .stats { grid-template-columns: 1fr; }
+    .stat { border-left: 0; border-top: 1px solid var(--line); }
+    .stat:first-child { border-top: 0; }
+    .fact { grid-template-columns: 1fr; gap: 4px; }
+    .contact-box { padding: 30px 22px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <a class="brand" href="#top">row<em>major</em></a>
+    <nav>
+      <a href="#problem">Problem</a>
+      <a href="#testbed">Testbed</a>
+      <a href="#plan">Plan</a>
+      <a href="#feedback">Feedback</a>
+      <a href="#contact">Contact</a>
+    </nav>
+    <span class="mono label">GPU kernel lab · sm_120</span>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="wrap">
+      <div class="hero-grid">
+        <div>
+          <div class="kicker mono"><span class="dot"></span> Independent GPU kernel lab</div>
+          <h1>Kernels that <span>prove themselves.</span></h1>
+          <p class="lede">Row Major builds a machine-graded range for autonomous GPU kernel engineering on consumer Blackwell. Correctness, shape generalization, and speed are scored automatically — every run, every shape, no prose.</p>
+          <div class="cta-row">
+            <a class="btn primary" href="#testbed">See the testbed</a>
+            <a class="btn" href="mailto:founder@rowmajor.ai">founder@rowmajor.ai</a>
+          </div>
+        </div>
+        <div class="terminal" aria-label="KernelBench terminal">
+          <div class="term-bar"><i></i><i></i><i></i><span class="term-title">rowmajor / kernelbench</span></div>
+<pre class="term"><span class="cmd">$ python -m bench.run --candidate agent.kernels</span>
+<span class="dim">gpu</span>    RTX 5060 Ti · 16 GB · <span class="val">sm_120</span> · CUDA 13.5
+<span class="dim">suite</span>  rmsnorm · rope · swiglu · softmax
+       decode_attention · int8_gemv
+<span class="dim">gate</span>   fp32 reference → tolerance → shape sweep
+<span class="dim">score</span>  geomean speedup · % copy BW · regressions
+<span class="ok">pass</span>   every shape or the task fails
+</pre>
+        </div>
+      </div>
+      <div class="stats">
+        <div class="stat"><b>6</b><span>kernels in starter suite</span></div>
+        <div class="stat"><b>4–6</b><span>shapes graded per kernel</span></div>
+        <div class="stat"><b>sm_120</b><span>consumer Blackwell target</span></div>
+        <div class="stat"><b>100%</b><span>machine-graded</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="problem" class="rule">
+    <div class="wrap">
+      <div class="section-head">
+        <div>
+          <div class="num">01 / THE PROBLEM</div>
+          <h2>Multi-day kernel engineering is still an open loop.</h2>
+        </div>
+      </div>
+      <div class="problem-grid">
+        <div class="prose">
+          <p>A single optimized kernel is a demo. <strong>A persistent loop that profiles, rewrites, verifies, benchmarks, and knows when to revert</strong> is the capability frontier models are still missing.</p>
+          <p>On consumer Blackwell (<strong>RTX 5060 Ti, sm_120</strong>), public tuning knowledge is thin. The profitable moves live in coalesced access, shared-memory layout, register pressure, warp scheduling, async copy, and launch configuration — and every change can break numerics or a shape that worked yesterday.</p>
+          <div class="pull">GPT‑6.3 Astra’s persistent mode scores 76.5% on KernelGen 1P and 48.4% on FrontierCode‑AA 2.0. Hard kernel and code work is still failing a quarter to half the time.</div>
+          <p>We want to know what happens when the model has a <strong>clean, adversarial, fully automatic range</strong> and several days to push a whole kernel suite uphill — without a human telling it which knob to turn next.</p>
+        </div>
+        <div class="facts">
+          <div class="fact">
+            <div class="k">Loop</div>
+            <div class="v">Profile → hypothesize → rewrite → compile → verify numerics → benchmark → keep or revert.<small>Repeated across the suite over 3–5 day persistent runs.</small></div>
+          </div>
+          <div class="fact">
+            <div class="k">Pressure</div>
+            <div class="v">Every kernel must generalize across a shape sweep, not just one fast case.<small>Randomized inputs, edge shapes, strict fp32-reference tolerances.</small></div>
+          </div>
+          <div class="fact">
+            <div class="k">Hardware</div>
+            <div class="v">RTX 5060 Ti 16 GB · sm_120 · CUDA 13.5 · 16 cores<small>Local, inexpensive, reproducible — and under-served by public kernel tuning data.</small></div>
+          </div>
+          <div class="fact">
+            <div class="k">Why GPT‑Ada</div>
+            <div class="v">Kernel optimization is its headline result: a Codex team of GPT‑Ada agents added &gt;30% throughput for GPT‑6.3 Astra on the same code.<small>We want to measure that compounding effect on a live, open-ended range.</small></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="testbed" class="rule">
+    <div class="wrap">
+      <div class="section-head">
+        <div>
+          <div class="num">02 / THE TESTBED</div>
+          <h2>Row Major KernelBench: a ready-made range.</h2>
+        </div>
+      </div>
+      <p class="section-sub">An open-source Python harness that loads a candidate module of CUDA or Triton kernels, runs it against a float32 PyTorch reference, sweeps shapes, times each kernel with CUDA events and an L2 flush, and writes a reproducible scoreboard.</p>
+
+      <div class="pipeline" aria-label="Pipeline">
+        <span class="step">spec</span><span class="arrow">→</span>
+        <span class="step">fp32 reference</span><span class="arrow">→</span>
+        <span class="step">candidate kernel</span><span class="arrow">→</span>
+        <span class="step">correctness gate</span><span class="arrow">→</span>
+        <span class="step">shape sweep</span><span class="arrow">→</span>
+        <span class="step">median latency</span><span class="arrow">→</span>
+        <span class="step">scoreboard.json</span>
+      </div>
+      <p class="note">A task passes only if every shape is finite, correctly shaped, correctly typed, and inside tolerance. One regression fails the task; the scoreboard records it.</p>
+
+      <table class="suite">
+        <thead>
+          <tr><th>Kernel</th><th>What it grades</th><th>Shapes</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>rmsnorm</td><td>Last-dim reduction, row scales, fp16 I/O with fp32 math</td><td>5 · memory-bound</td></tr>
+          <tr><td>rope</td><td>Half-split rotary embedding with fp32 cos/sin cache</td><td>4 · memory-bound</td></tr>
+          <tr><td>swiglu</td><td>Fused SiLU(gate) × up elementwise MLP activation</td><td>5 · memory-bound</td></tr>
+          <tr><td>softmax</td><td>Row-wise softmax across large vocab/logit matrices</td><td>4 · reduction</td></tr>
+          <tr><td>decode_attention</td><td>GQA single-token attention over long KV caches</td><td>4 · attention</td></tr>
+          <tr><td>int8_gemv</td><td>W8A16 decode linear: fp16 activations × int8 weights + per-row scales</td><td>6 · quantized</td></tr>
+        </tbody>
+      </table>
+
+      <div class="split">
+        <div class="panel">
+          <div class="mono label">Acceptance metrics</div>
+          <h3>What the scoreboard reports</h3>
+          <ul class="list">
+            <li><b>Correctness pass rate</b> — every shape, strict tolerance, finite output.</li>
+            <li><b>Geometric-mean speedup</b> vs PyTorch eager / torch.compile baseline.</li>
+            <li><b>% of measured copy bandwidth</b> and TFLOP/s where useful math dominates.</li>
+            <li><b>Regression count</b> across the suite — a speedup that breaks a prior kernel does not count.</li>
+          </ul>
+        </div>
+        <div class="panel">
+          <div class="mono label">Candidate interface</div>
+          <h3>Drop-in kernels, no glue</h3>
+          <p style="margin:0 0 14px;color:var(--body)">A candidate is a module exposing <code style="font-family:var(--mono);font-size:13px;color:var(--ice)">KERNELS = {task_name: callable}</code>. The same harness runs the PyTorch baseline, a Triton kernel, or a CUDA C++ extension compiled for sm_120.</p>
+<pre class="term" style="padding:0;color:var(--body);font-size:12px;line-height:1.7"><span class="dim">$</span> python -m bench.run <span class="val">--candidate</span> bench.candidates.baseline
+<span class="dim">$</span> python -m bench.run <span class="val">--candidate</span> kernels.agent <span class="val">--out</span> results/day1.json</pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="plan" class="rule">
+    <div class="wrap">
+      <div class="section-head">
+        <div>
+          <div class="num">03 / WITH GPT-ADA</div>
+          <h2>What a Voyager partnership would run.</h2>
+        </div>
+      </div>
+      <div class="cols-3">
+        <div class="card emphasis">
+          <div class="tag mono">Days 1–5 · persistent run</div>
+          <h3>Push the suite uphill</h3>
+          <p>Starting from the PyTorch baseline, run an unattended multi-day loop over all six kernels: profile, form hypotheses, write CUDA/Triton, debug failures, tune across the shape sweep, and keep only verified gains.</p>
+        </div>
+        <div class="card">
+          <div class="tag mono">Then · held-out specs</div>
+          <h3>Write kernels from scratch</h3>
+          <p>New kernels not in the starter suite, specified only by math and a reference implementation. The range stays honest because the same gates apply: fp32 reference, random shapes, strict tolerance, event timing.</p>
+        </div>
+        <div class="card">
+          <div class="tag mono">Compounding</div>
+          <h3>Measure the loop, not a one-shot</h3>
+          <p>We track the daily scoreboard: geomean speedup, bandwidth utilization, failures, revert rate. The question is whether GPT‑Ada compounds gains over days without architectural drift or regressions.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="feedback" class="rule">
+    <div class="wrap">
+      <div class="section-head">
+        <div>
+          <div class="num">04 / FEEDBACK TO OPENAI</div>
+          <h2>Failure logs from a live range.</h2>
+        </div>
+      </div>
+      <div class="cols-3">
+        <div class="card">
+          <div class="tag mono">Reasoning traces</div>
+          <h3>Where the loop breaks</h3>
+          <p>Annotated persistent-mode transcripts: hypotheses that stalled, auto-tuner searches that went in circles, shape overfits, and reverts that should have happened sooner.</p>
+        </div>
+        <div class="card">
+          <div class="tag mono">Correctness failures</div>
+          <h3>Numerics &amp; compilation</h3>
+          <p>Compile/launch errors on sm_120, tolerance misses, NaN/Inf edge cases, register spills, and shared-memory limits — organized by kernel, shape, and root cause.</p>
+        </div>
+        <div class="card">
+          <div class="tag mono">Safety boundaries</div>
+          <h3>When fast becomes unsafe</h3>
+          <p>Out-of-bounds writes, race conditions and non-deterministic atomics, divergent-thread deadlocks, illegal memory access, and tolerance-gaming kernels that pass tests while doing less math.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="contact" class="contact">
+    <div class="wrap">
+      <div class="contact-box">
+        <div>
+          <div class="mono accent">OPENAI VOYAGER · GPT-ADA</div>
+          <h2>Want a kernel loop pushed for days?</h2>
+          <p>Row Major is an independent kernel lab on consumer Blackwell. The harness is being open-sourced; the range is ready to run.</p>
+        </div>
+        <a class="btn primary" href="mailto:founder@rowmajor.ai">founder@rowmajor.ai</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span class="mono">ROW MAJOR · GPU KERNEL LAB · 2026</span>
+    <span class="mono"><a href="https://github.com/rowmajor-labs">github.com/rowmajor-labs</a></span>
+    <span class="mono">SM_120 · CUDA 13.5 · RTX 5060 Ti 16 GB</span>
+  </div>
+</footer>
+
+</body>
+</html>
